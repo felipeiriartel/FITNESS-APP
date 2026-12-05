@@ -96,7 +96,7 @@ const TABS = [
   { id: 'hoy', label: 'Hoy', icon: 'hoy' },
   { id: 'calendario', label: 'Mes', icon: 'calendario' },
   { id: 'ranking', label: 'Ranking', icon: 'trofeo' },
-  { id: 'progreso', label: 'Progreso', icon: 'progreso' },
+  { id: 'progreso', label: 'Peso', icon: 'progreso' },
 ];
 
 function Shell({ email }) {
@@ -146,7 +146,7 @@ function Shell({ email }) {
     }
   }, [toast, sincronizar]);
 
-  if (loading) return <Cargando texto="Cargando sus datos…" />;
+  if (loading) return <Esqueleto />;
   if (error && !profile) {
     return (
       <div className="center-page">
@@ -306,5 +306,18 @@ function Glifo({ id, pos }) {
     <span className="gl gl-prog" aria-hidden="true">
       <svg viewBox="-2 -1 38 18"><polyline points={pts.map((p) => p.map((x) => x.toFixed(1)).join(',')).join(' ')} /><circle cx={ux} cy={uy} r="2.2" /></svg>
     </span>
+  );
+}
+
+/** Mientras cargan los datos: la forma de Hoy en gris, como en el rediseño. */
+function Esqueleto() {
+  return (
+    <div className="esqueleto" role="status" aria-label="Cargando sus datos">
+      <i style={{ width: '46%', height: 46 }} />
+      <i style={{ width: '62%', height: 18, marginTop: 10 }} />
+      <i style={{ height: 64, marginTop: 18, borderRadius: 999 }} />
+      <i style={{ height: 300, marginTop: 12, borderRadius: 34 }} />
+      <i style={{ height: 240, marginTop: 12, borderRadius: 34 }} />
+    </div>
   );
 }

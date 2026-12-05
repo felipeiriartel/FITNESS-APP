@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase.js';
-import { FACTOR_EJERCICIO, NIVELES_ACTIVIDAD, OBJETIVOS, resumenSemana } from '../lib/calc.js';
+import { FACTOR_EJERCICIO, NIVELES_ACTIVIDAD, OBJETIVOS, estadoDia, resumenSemana } from '../lib/calc.js';
 import { addDays, formatCorto, startOfWeek, todayISO } from '../lib/dates.js';
 import { fmt, fmtKg, fmtSigno } from '../lib/format.js';
 import { useData } from '../data.jsx';
@@ -61,16 +61,13 @@ export default function Progress({ abrir, irAAjustes }) {
   }
 
   return (
-    <div className="stack">
-      <header className="page-head">
+    <div className="stack progreso-vista">
+      <div className="top">
         <h1>Progreso</h1>
-        <div className="head-actions">
-          <button className="btn small primary" onClick={() => abrir('peso')}><Icon name="peso" size={18} /> Peso</button>
-          <button className="icon-btn round" onClick={irAAjustes} aria-label="Ajustes" title="Ajustes"><Icon name="ajustes" /></button>
-        </div>
-      </header>
+        <button className="btn-ic" onClick={irAAjustes} aria-label="Ajustes" title="Ajustes"><Icon name="ajustes" size={20} /></button>
+      </div>
 
-      <div className="seg sticky" role="tablist" aria-label="Secciones de progreso">
+      <div className="seg" role="tablist" aria-label="Secciones de progreso">
         {SECCIONES.map((x) => (
           <button key={x.id} role="tab" aria-selected={seccion === x.id} className={seccion === x.id ? 'on' : ''}
             onClick={() => { setSeccion(x.id); window.scrollTo({ top: 0 }); }}>{x.label}</button>
@@ -78,22 +75,16 @@ export default function Progress({ abrir, irAAjustes }) {
       </div>
 
       {seccion === 'semana' && <>
+      <SemanaActual />
       <WeeklyCard semana="pasada" />
-      <WeeklyCard semana="actual" />
       </>}
 
       {seccion === 'peso' && <>
-      <section className="card stack">
-        <p className="peso-grande">
-          <b className="num">{fmt(metas.peso, 1)}</b><span>kg<br />tendencia de 7 días</span>
-        </p>
-        <div className="kpi-grid dos">
-          <div className="kpi"><b className="num" style={{ color: (OBJETIVOS[metas.objetivo].signo < 0 ? cambioTotal < 0 : OBJETIVOS[metas.objetivo].signo > 0 ? cambioTotal > 0 : false) ? 'var(--palta)' : undefined }}>{fmtSigno(cambioTotal)} kg</b><span>Desde el inicio</span></div>
-          <div className="kpi">
-            <b className="num">{a.disponible ? `${fmtSigno(a.pendienteKgSemana, 2)} kg` : '—'}</b>
-            <span>Ritmo por semana (4 sem.)</span>
-          </div>
-        </div>
+      <div className="peso-g">
+        <b className="num">{fmt(metas.peso, 1)}</b>
+        <span>kg, promedio de 7 días{cambioTotal != null && <><br /><span className="baja">{fmtSigno(cambioTotal)} kg desde el inicio</span></>}</span>
+      </div>
+      <section className="card stack graf-peso">
         {ctx.weights.length < 2 && (
           <Vacio img="/img/vacio-peso.webp" titulo="Falta su segundo pesaje"
             texto="Con dos pesajes empieza la línea de tendencia. Pésese en la mañana, antes de comer.">
@@ -114,6 +105,12 @@ export default function Progress({ abrir, irAAjustes }) {
         </>}
       </section>
 
+      <section className="kv-card">
+        <div className="kv"><span>Ritmo (4 semanas)</span><b className="num">{a.disponible ? `${fmtSigno(a.pendienteKgSemana, 2)} kg/sem` : '—'}</b></div>
+        <div className="kv"><span>Último pesaje</span><b className="num">{weights.length ? `${fmt([...weights].sort((x, y) => x.log_date.localeCompare(y.log_date)).at(-1).weight_kg, 1)} kg` : '—'}</b></div>
+        <button className="btn block" onClick={() => abrir('peso')}><Icon name="peso" size={20} /> Registrar peso</button>
+      </section>
+
       <section className="card stack">
         <h2>Cintura</h2>
         {cinturas.length >= 2 ? (
@@ -126,8 +123,18 @@ export default function Progress({ abrir, irAAjustes }) {
       </>}
 
       {seccion === 'meta' && <>
+      <section className="kv-card">
+        <div className="kv"><span>Gasto estimado</span><b className="num">{fmt(metas.tdee)} kcal</b></div>
+        <div className="kv"><span>Meta diaria</span><b className="num destacado">{fmt(metas.meta)} kcal</b></div>
+        <div className="kv"><span>Proteína</span><b className="num">{fmt(metas.proteina)} g</b></div>
+        <div className="kv"><span>Agua</span><b className="num">{fmt(metas.agua / 1000, 1)} L</b></div>
+        {metas.objetivo !== 'mantener' && <div className="kv"><span>Ritmo elegido</span><b className="num">{fmt(metas.ritmo, 2)} kg/sem</b></div>}
+        <p className="muted" style={{ margin: '12px 0 0', fontSize: '0.92rem' }}>
+          La meta ya incluye el ejercicio que registra. Con suficientes días de datos se ajusta con su gasto real.
+        </p>
+      </section>
       <section className="card stack">
-        <h2>Gasto y meta</h2>
+        <h2>Cómo se calcula</h2>
         <table className="table">
           <tbody>
             <tr><td>Metabolismo basal (Mifflin-St Jeor, {metas.edad} años)</td><td className="num">{fmt(metas.basal)} kcal</td></tr>
@@ -278,5 +285,63 @@ function Ciencia({ metas }) {
         {FUENTES.map(([t, u]) => <a key={u} href={u} target="_blank" rel="noreferrer">{t}</a>)}
       </div>
     </details>
+  );
+}
+
+const DIAS_GRAF = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'];
+const NOMBRE_DIA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const COLOR_EST = { ok: 'var(--verde)', leve: 'var(--amarillo)', exceso: 'var(--naranjo)', bajo: 'var(--dim)' };
+
+/** Semana en curso como en el rediseño: una frase, las barras por día contra la meta y cuatro datos. */
+function SemanaActual() {
+  const { ctx, metas } = useData();
+  const hoy = todayISO();
+  const lunes = startOfWeek(hoy);
+  const ayer = addDays(hoy, -1);
+  const r = resumenSemana(lunes, ctx, metas, ayer >= lunes ? ayer : addDays(lunes, -1));
+  const todo = resumenSemana(lunes, ctx, metas, hoy);
+  const dias = DIAS_GRAF.map((d, i) => {
+    const iso = addDays(lunes, i);
+    return { d, iso, kcal: iso <= hoy ? ctx.intakeByDate.get(iso)?.kcal ?? 0 : null };
+  });
+  const max = Math.max(metas.meta * 1.4, ...dias.map((x) => x.kcal ?? 0));
+  const H = 150;
+  const w = 304 / 7;
+  const yMeta = 10 + H - (metas.meta / max) * H;
+  const def = r.deficit;
+  const nombreHoy = NOMBRE_DIA[new Date(`${hoy}T12:00:00`).getDay()];
+
+  return (
+    <>
+      <p className="frase">
+        {r.diasRegistrados === 0
+          ? <>Esta semana recién empieza. Registre hoy y aquí verá su balance día a día.</>
+          : <>Esta semana lleva un {def >= 0 ? 'déficit' : 'superávit'} de <b>{fmt(Math.abs(def))} kcal</b>, cerca de {fmt(Math.abs(def) / 7.7)} g {def >= 0 ? 'menos' : 'más'}. El {nombreHoy} sigue en curso.</>}
+      </p>
+      <div className="graf">
+        <svg viewBox="0 0 320 190" role="img" aria-label="Calorías por día de esta semana frente a la meta">
+          {dias.map((x, i) => {
+            const bx = 8 + i * w + 8;
+            const bw = w - 16;
+            const h = x.kcal ? (x.kcal / max) * H : 0;
+            const col = x.iso === hoy ? 'var(--s3)' : COLOR_EST[estadoDia(x.kcal ?? 0, metas.meta, metas.objetivo)] ?? 'var(--s3)';
+            return (
+              <g key={x.iso}>
+                {h > 0 && <rect x={bx} y={10 + H - h} width={bw} height={h} rx="6" style={{ fill: col }} />}
+                <text x={bx + bw / 2} y="182" textAnchor="middle">{x.d}</text>
+              </g>
+            );
+          })}
+          <line x1="0" x2="320" y1={yMeta} y2={yMeta} style={{ stroke: 'var(--ink)' }} strokeDasharray="4 4" strokeWidth="1.5" />
+          <text x="318" y={yMeta - 6} textAnchor="end" className="meta-t">Meta {fmt(metas.meta)}</text>
+        </svg>
+      </div>
+      <section className="kv-card">
+        <div className="kv"><span>Días registrados</span><b className="num">{todo.diasRegistrados} de {todo.diasTranscurridos}</b></div>
+        <div className="kv"><span>Proteína promedio</span><b className="num">{todo.proteinaProm != null ? `${fmt(todo.proteinaProm)} g` : '—'} <small className="muted">de {fmt(metas.proteina)}</small></b></div>
+        <div className="kv"><span>Agua promedio</span><b className="num">{fmt(todo.aguaProm / 1000, 1)} L</b></div>
+        <div className="kv"><span>Sesiones de ejercicio</span><b className="num">{todo.sesiones}</b></div>
+      </section>
+    </>
   );
 }

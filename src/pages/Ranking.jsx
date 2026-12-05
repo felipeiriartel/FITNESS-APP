@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase.js';
 import { MESES, todayISO } from '../lib/dates.js';
 import { useData } from '../data.jsx';
-import { Icon, Spinner, Vacio } from '../components/ui.jsx';
+import { Icon, Spinner } from '../components/ui.jsx';
 import { useSocial } from '../social.jsx';
 
 const CADA_MS = 20000; // se actualiza cada 20 segundos mientras está abierta
@@ -41,7 +41,7 @@ export default function Ranking({ abrir }) {
   const [filas, setFilas] = useState(null); // null = cargando
   const [anterior, setAnterior] = useState(null);
   const [error, setError] = useState(null);
-  const [actualizado, setActualizado] = useState(null);
+  const [, setActualizado] = useState(null);
 
   const cargar = useCallback(async () => {
     const { data, error: e } = await supabase.rpc('ranking_mes');
@@ -91,77 +91,81 @@ export default function Ranking({ abrir }) {
     }
   }
 
-  return (
-    <div className="stack">
-      <header className="page-head">
-        <div className="titles" style={{ textAlign: 'left' }}>
-          <h1>Ranking</h1>
-          <small>{MESES[m - 1]} {y} · {quedan === 0 ? 'último día' : `quedan ${quedan} ${quedan === 1 ? 'día' : 'días'}`}</small>
-        </div>
-        <span className="live-badge" title={actualizado ? `Actualizado a las ${actualizado.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}` : ''}>
-          <i aria-hidden="true" /> En vivo
-        </span>
-      </header>
+  const segundo = filas?.find((f) => !f.es_yo);
+  let titular = 'Nadie suma puntos todavía';
+  let bajada = <>Cada día dentro de su meta suma 2 puntos. Registre lo que come hoy y parte primero.</>;
+  if (conPuntos && yo) {
+    const pts = <b>{yo.puntos} {yo.puntos === 1 ? 'punto' : 'puntos'}</b>;
+    if (yo.posicion === 1) {
+      const ventaja = segundo ? yo.puntos - segundo.puntos : 0;
+      titular = ventaja > 0 || !segundo ? '¡Va primero!' : '¡Va primero, empatado!';
+      bajada = segundo
+        ? <>{pts}, {ventaja > 0 ? `${ventaja} más que ${segundo.nombre.split(' ')[0]}` : `igual que ${segundo.nombre.split(' ')[0]}`}. Un día en meta suma 2.</>
+        : <>{pts}. Un día en meta suma 2.</>;
+    } else {
+      titular = `Va ${yo.posicion}.º`;
+      bajada = <>{pts}. {mensaje}</>;
+    }
+  } else if (conPuntos && lider) {
+    titular = tituloLider(filas, conPuntos);
+    bajada = <>{textoLider(filas, conPuntos)}</>;
+  }
 
-      <button className={`btn block amigos-cta${soloAmigos.length ? '' : ' primary'}`} onClick={() => abrir('amigos')}>
-        <Icon name="amigos" size={20} />
-        {soloAmigos.length ? <>Amigos ({soloAmigos.length}) · Agregar más</> : 'Agregar amigos para competir'}
-        {solicitudes.length > 0 && <span className="cta-aviso">{solicitudes.length}</span>}
-      </button>
+  return (
+    <div className="stack ranking-vista">
+      <div className="top">
+        <div>
+          <h1>Ranking</h1>
+          <div className="sub">{MESES[m - 1]} · {quedan === 0 ? 'último día' : `quedan ${quedan} ${quedan === 1 ? 'día' : 'días'}`}</div>
+        </div>
+      </div>
 
       {filas !== null && !soloAmigos.length && !error && (
-        <div className="alert info">El ranking es solo entre amigos. Toque «Amigos» para agregarlos o mándeles su enlace de invitación.</div>
+        <div className="alert info">El ranking es solo entre amigos. Agréguelos abajo o mándeles su enlace de invitación.</div>
       )}
 
-      {filas !== null && !conPuntos && !error ? (
-        <section className="card lider-vacio" aria-label="Líder del mes">
-          <Vacio img="/img/vacio-ranking.webp" titulo="Nadie suma puntos todavía"
-            texto="Cada día dentro de su meta suma 2 puntos. Registre lo que come hoy y parte primero." />
-        </section>
-      ) : (
-        <section className="lider" aria-label="Líder del mes">
-          <Icon name="corona" size={34} className="lider-corona" />
-          <div className="grow">
-            <h2 className="lider-nombre">{tituloLider(filas, conPuntos)}</h2>
-            <p>{textoLider(filas, conPuntos)}</p>
-          </div>
-        </section>
-      )}
+      <section className="lider-fiel" aria-label="Líder del mes">
+        <Icon name="corona" size={34} className="corona" />
+        <h2>{titular}</h2>
+        <p>{bajada}</p>
+      </section>
 
-      {mensaje && conPuntos && <div className="alert info rank-msg">{mensaje}</div>}
       {error && <div className="alert warn">{error}</div>}
 
-      {!(error && !filas?.length) && <section className="card rank-card" aria-label="Tabla del mes">
-        {filas === null && <div className="row" style={{ justifyContent: 'center', padding: 20 }}><Spinner /></div>}
-        {filas?.length === 0 && !error && <p className="muted">Aún no hay participantes con metas calculadas.</p>}
-        <ol className="rank-list">
+      {!(error && !filas?.length) && (
+        <section className="ranking-lista" aria-label="Tabla del mes">
+          {filas === null && <div className="row" style={{ justifyContent: 'center', padding: 20 }}><Spinner /></div>}
+          {filas?.length === 0 && !error && <p className="muted">Aún no hay participantes con metas calculadas.</p>}
           {filas?.map((f) => (
-            <li key={`${f.nombre}-${f.posicion}-${f.es_yo}`} className={`rank-row${f.es_yo ? ' yo' : ''}${f.posicion === 1 && conPuntos ? ' top' : ''}`}>
-              <span className="rank-pos num">{f.posicion === 1 && conPuntos ? <Icon name="corona" filled size={22} /> : f.posicion}</span>
-              <span className="rank-av" style={{ background: f.es_yo ? undefined : colorDe(f.nombre) }}>{iniciales(f.nombre)}</span>
-              <span className="grow rank-name">
-                <b>{f.es_yo ? `${f.nombre.split(' ')[0]} (usted)` : f.nombre}</b>
-                <small>
-                  <i className="dot ok" /> {f.verdes} <i className="dot leve" /> {f.amarillos} · {f.dias} {f.dias === 1 ? 'día' : 'días'}
-                </small>
-              </span>
-              <span className="rank-pts num">{f.puntos}<small>pts</small></span>
-            </li>
+            <div key={`${f.nombre}-${f.posicion}-${f.es_yo}`} className={`persona${f.es_yo ? ' yo' : ''}`}>
+              <span className="pos num">{f.posicion}</span>
+              <span className="av" style={{ background: f.es_yo ? undefined : colorDe(f.nombre) }}>{iniciales(f.nombre)}</span>
+              <div className="t">
+                <b>{f.nombre.split(' ')[0]}</b>
+                <small>{f.verdes} en meta · {f.amarillos} {f.amarillos === 1 ? 'leve' : 'leves'} · {f.dias} {f.dias === 1 ? 'día' : 'días'}</small>
+              </div>
+              <div className="pts num">{f.puntos}<em> pts</em></div>
+            </div>
           ))}
-        </ol>
-      </section>}
+        </section>
+      )}
 
-      <section className="card stack rank-rules">
-        <h2>Cómo se suman puntos</h2>
-        <div className="rule"><i className="sw ok" /> <span className="grow">Día verde: dentro de su meta</span><b>+2</b></div>
-        <div className="rule"><i className="sw leve" /> <span className="grow">Día amarillo: hasta 10% sobre la meta</span><b>+1</b></div>
-        <div className="rule"><i className="sw rojo-azul" /> <span className="grow">Día rojo o azul (exceso o muy bajo)</span><b className="cero">0</b></div>
+      <section className="reglas">
+        <h2>Cómo se suman</h2>
+        <div className="kv"><span>Día en meta</span><b>2 pts</b></div>
+        <div className="kv"><span>Hasta 10% sobre la meta</span><b>1 pt</b></div>
+        <div className="kv"><span>Exceso o día muy bajo</span><b>0 pts</b></div>
         <small>
-          Cada día usa su meta de calorías y el mismo color que ve en el Calendario. El día de hoy suma en vivo.
-          Empate: gana quien tenga más días verdes. El marcador vuelve a cero el día 1.
-          Solo compiten usted y sus amigos. Ellos ven su nombre y sus puntos, nunca sus calorías ni su peso.
+          Cada día usa su meta y el mismo color que ve en Mes; hoy suma en vivo. Empate: gana quien tenga más días en meta.
+          El marcador vuelve a cero el día 1. Sus amigos ven su nombre y sus puntos, nunca sus calorías ni su peso.
         </small>
       </section>
+
+      <button className="btn block invitar" onClick={() => abrir('amigos')}>
+        <Icon name="mas" size={20} />
+        {soloAmigos.length ? `Amigos (${soloAmigos.length}) · invitar más` : 'Invitar amigos'}
+        {solicitudes.length > 0 && <span className="cta-aviso">{solicitudes.length}</span>}
+      </button>
 
       {anterior && anterior.puntos > 0 && (
         <p className="muted" style={{ textAlign: 'center' }}>

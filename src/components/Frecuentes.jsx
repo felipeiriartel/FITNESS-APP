@@ -7,6 +7,7 @@ import { buscarChilena, sinTildes } from '../lib/alimentosCL.js';
 import { buscarProductosTexto } from '../lib/openfoodfacts.js';
 import { MOMENTOS, aHHMM, momentoPorHora, sumarUso, usosDe } from '../lib/preferencias.js';
 import { useFotos } from '../lib/useFotos.js';
+import { ilustracion } from '../lib/ilustraciones.js';
 import { ErrorBox, Icon, Modal, useToast } from './ui.jsx';
 
 const labelDe = (id) => TIPOS_COMIDA.find((t) => t.id === id)?.label ?? id;
@@ -185,6 +186,8 @@ export default function Frecuentes({ fecha, onClose, abrir, tipoInicial }) {
 const COLOR_MOMENTO = { desayuno: 'm1', almuerzo: 'm2', once: 'm3', cena: 'm4' };
 export function Miniatura({ foto, nombre, tipo }) {
   if (foto) return <img className="thumb foto" src={foto} alt="" />;
+  const ilus = ilustracion(nombre);
+  if (ilus) return <span className={`thumb ilus ${COLOR_MOMENTO[tipo] ?? 'm1'}`} aria-hidden="true"><img src={ilus} alt="" /></span>;
   return <span className={`thumb inicial ${COLOR_MOMENTO[tipo] ?? 'm1'}`} aria-hidden="true">{(nombre ?? '?').trim()[0]?.toUpperCase()}</span>;
 }
 

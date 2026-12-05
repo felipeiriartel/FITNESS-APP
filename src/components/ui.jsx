@@ -23,7 +23,7 @@ if (typeof window !== 'undefined') {
   });
 }
 
-export function Modal({ title, onClose, children, footer }) {
+export function Modal({ title, onClose, children, footer, hero, className = '' }) {
   const [cerrando, setCerrando] = useState(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -92,16 +92,23 @@ export function Modal({ title, onClose, children, footer }) {
 
   return (
     <div className={`backdrop${cerrando ? ' closing' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && cerrar()}>
-      <div ref={sheetRef} className={`sheet${footer ? ' has-footer' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
-        <div className="sheet-top" {...tocar}>
-          <div className="grabber" />
-          <div className="sheet-head">
-            <h2>{title}</h2>
-            <button className="icon-btn round" onClick={cerrar} aria-label="Cerrar">
-              <Icon name="x" />
-            </button>
+      <div ref={sheetRef} className={`sheet${footer ? ' has-footer' : ''}${hero ? ' con-hero' : ''}${className ? ` ${className}` : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+        {hero ? (
+          <div className="sheet-hero" {...tocar}>
+            {hero}
+            <button className="icon-btn round hero-cerrar" onClick={cerrar} aria-label="Cerrar"><Icon name="x" /></button>
           </div>
-        </div>
+        ) : (
+          <div className="sheet-top" {...tocar}>
+            <div className="grabber" />
+            <div className="sheet-head">
+              <h2>{title}</h2>
+              <button className="icon-btn round" onClick={cerrar} aria-label="Cerrar">
+                <Icon name="x" />
+              </button>
+            </div>
+          </div>
+        )}
         <div className="sheet-body">{children}</div>
         {footer && <div className="sheet-footer">{footer}</div>}
       </div>

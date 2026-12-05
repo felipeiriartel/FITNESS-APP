@@ -27,13 +27,13 @@ function guardarPlato(cm) {
  * { blob, base64, preview, guia: { platoCm, anchoCm } }.
  * Si la cámara no se puede abrir, llama a onFallback() para usar la cámara nativa.
  */
-export default function CameraCapture({ onCapture, onClose, onFallback }) {
+export default function CameraCapture({ onCapture, onClose, onFallback, onGaleria }) {
+  const galeriaRef = useRef(null);
   const videoRef = useRef(null);
   const guiaRef = useRef(null);
   const streamRef = useRef(null);
   const [lista, setLista] = useState(false);
   const [plato, setPlato] = useState(leerPlato);
-  const [elegirPlato, setElegirPlato] = useState(false);
   const [disparando, setDisparando] = useState(false);
 
   useEffect(() => {
@@ -62,10 +62,10 @@ export default function CameraCapture({ onCapture, onClose, onFallback }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Cambiar el tamaño no cierra nada: se ajusta de a 1 cm y queda guardado en el teléfono.
   function cambiarPlato(cm) {
     setPlato(cm);
     guardarPlato(cm);
-    setElegirPlato(false);
   }
 
   async function disparar() {
@@ -102,43 +102,46 @@ export default function CameraCapture({ onCapture, onClose, onFallback }) {
 
   return createPortal(
     <div className="cam" role="dialog" aria-modal="true" aria-label="Cámara para fotografiar el plato">
-      <video ref={videoRef} className="cam-video" playsInline muted autoPlay />
-      <div className="cam-mask" aria-hidden="true">
-        <div ref={guiaRef} className="cam-guia" />
-      </div>
-
       <div className="cam-top">
+        <b>Encuadre el plato</b>
         <button className="cam-btn" aria-label="Cerrar cámara" onClick={onClose}><Icon name="x" size={22} /></button>
-        <button className="cam-plato" onClick={() => setElegirPlato((x) => !x)}>
-          Plato: <b>{plato ? `${plato} cm` : 'sin medir'}</b>
-        </button>
       </div>
 
-      {elegirPlato && (
-        <div className="cam-sheet">
-          <b>¿Cuánto mide su plato de lado a lado?</b>
-          <small>Mídalo una vez con una regla o huincha. Se guarda en este teléfono.</small>
-          <div className="plato-paso">
-            <button className="cam-btn" aria-label="Un centímetro menos" disabled={plato !== 0 && plato <= PLATO_MIN}
-              onClick={() => cambiarPlato(plato ? plato - 1 : PLATO_SUGERIDO)}><Icon name="menos" size={22} /></button>
-            <b className="num" aria-live="polite">{plato ? `${plato} cm` : 'Sin medir'}</b>
-            <button className="cam-btn" aria-label="Un centímetro más" disabled={plato >= PLATO_MAX}
-              onClick={() => cambiarPlato(plato ? plato + 1 : PLATO_SUGERIDO)}><Icon name="mas" size={22} /></button>
-          </div>
-          <div className="chips">
-            <button className={`chip${plato === 0 ? ' on' : ''}`} onClick={() => cambiarPlato(0)}>No sé</button>
-            <button className="chip" onClick={() => setElegirPlato(false)}>Listo</button>
-          </div>
+      <div className="visor">
+        <video ref={videoRef} className="cam-video" playsInline muted autoPlay />
+        <div className="cam-mask" aria-hidden="true">
+          <div ref={guiaRef} className="cam-guia" />
         </div>
-      )}
+        <p className="cam-hint">{lista ? 'Desde arriba, el plato dentro del círculo' : 'Abriendo la cámara…'}</p>
+      </div>
 
-      <div className="cam-bottom">
-        <p className="cam-hint">
-          {lista ? 'Tome la foto desde arriba, con el plato justo dentro del círculo' : 'Abriendo la cámara…'}
-        </p>
-        <button className="cam-shutter" aria-label="Tomar foto" disabled={!lista || disparando} onClick={disparar}>
-          <span />
-        </button>
+      <div className="cam-pie">
+        <div className="plato-paso" role="group" aria-label="Tamaño del plato">
+          <button className="paso-btn" aria-label="Un centímetro menos" disabled={plato !== 0 && plato <= PLATO_MIN}
+            onClick={() => cambiarPlato(plato ? plato - 1 : PLATO_SUGERIDO)}><Icon name="menos" size={20} stroke={2.4} /></button>
+          <span className="plato-cm" aria-live="polite">
+            <b className="num">{plato ? `${plato} cm` : 'Plato sin medir'}</b>
+            <small>{plato ? 'de lado a lado' : 'toque + o − para medirlo'}</small>
+          </span>
+          <button className="paso-btn" aria-label="Un centímetro más" disabled={plato >= PLATO_MAX}
+            onClick={() => cambiarPlato(plato ? plato + 1 : PLATO_SUGERIDO)}><Icon name="mas" size={20} stroke={2.4} /></button>
+          <button className={`chip${plato === 0 ? ' on' : ''}`} aria-pressed={plato === 0} onClick={() => cambiarPlato(0)}>No sé</button>
+        </div>
+        <div className="disparo">
+          {onGaleria ? (
+            <button className="cam-lado" aria-label="Elegir de la galería" onClick={() => galeriaRef.current?.click()}>
+              <Icon name="galeria" size={24} />
+            </button>
+          ) : <span className="cam-lado vacio" />}
+          <button className="cam-shutter" aria-label="Tomar foto" disabled={!lista || disparando} onClick={disparar}>
+            <span />
+          </button>
+          <span className="cam-lado vacio" />
+        </div>
+        {onGaleria && (
+          <input ref={galeriaRef} type="file" accept="image/*" hidden
+            onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) onGaleria(file); }} />
+        )}
       </div>
     </div>,
     document.body,

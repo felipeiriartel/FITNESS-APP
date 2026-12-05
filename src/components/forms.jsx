@@ -75,7 +75,6 @@ export function FavoritesPicker({ fecha, onClose }) {
 }
 
 /* ---------------- Ejercicio ---------------- */
-const MINUTOS_RAPIDOS = [20, 30, 45, 60, 75, 90, 120];
 const TIPOS_PRINCIPALES = ['pesas', 'futbol', 'pichanga', 'correr', 'caminar', 'bicicleta'];
 
 /**
@@ -100,6 +99,7 @@ export function ExerciseForm({ fecha, onClose, existente }) {
   const [error, setError] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const [todosLosTipos, setTodosLosTipos] = useState(false);
+  const [masOpciones, setMasOpciones] = useState(Boolean(existente?.description));
 
   const m = Math.round(num(minutos)) || 0;
   // Al editar sin tocar tipo, minutos ni intensidad, se conservan las calorías ya guardadas.
@@ -161,100 +161,73 @@ export function ExerciseForm({ fecha, onClose, existente }) {
     onClose();
   }
 
+  const corto = (id) => ({ pesas: 'Pesas', futbol: 'Fútbol', pichanga: 'Pichanga', correr: 'Correr', caminar: 'Caminar', bicicleta: 'Bicicleta' }[id] ?? EJERCICIOS[id]?.label);
   return (
-    <Modal title={existente ? 'Editar ejercicio' : 'Registrar ejercicio'} onClose={onClose} footer={
-      <button className="btn primary big block" disabled={ocupado} onClick={guardar}>
-        {existente ? 'Guardar cambios' : 'Guardar'} · <span className="num">{fmt(kcal)} kcal</span>
-      </button>
-    }>
-      <div className="stack">
+    <Modal title={existente ? 'Editar ejercicio' : 'Ejercicio'} onClose={onClose}>
+      <div className="stack hoja-fiel">
         {recientes.length > 0 && (
-          <div className="stack" style={{ gap: 6 }}>
-            <small className="muted">Repetir uno reciente</small>
+          <>
+            <span className="lbl" style={{ marginTop: 0 }}>Repetir uno reciente</span>
             <div className="chips compact scroll">
               {recientes.map((e) => (
                 <button key={e.id} className="chip" onClick={() => usarReciente(e)}>
-                  <Icon name={EJERCICIOS[e.exercise_type]?.icono ?? 'ia'} size={20} />
-                  {EJERCICIOS[e.exercise_type]?.label ?? e.exercise_type}, {e.duration_min} min
+                  {corto(e.exercise_type)}, {e.duration_min} min
                 </button>
               ))}
             </div>
-          </div>
+          </>
+        )}
+        <span className="lbl" style={recientes.length ? undefined : { marginTop: 0 }}>Tipo</span>
+        <div className="chips tipos-ej" role="radiogroup" aria-label="Tipo de ejercicio">
+          {Object.keys(EJERCICIOS)
+            .filter((id) => todosLosTipos || TIPOS_PRINCIPALES.includes(id) || id === tipo)
+            .map((id) => (
+              <button key={id} role="radio" aria-checked={tipo === id} className={`chip${tipo === id ? ' on' : ''}`} onClick={() => setTipo(id)}>{corto(id)}</button>
+            ))}
+          {!todosLosTipos && <button className="chip sutil" onClick={() => setTodosLosTipos(true)}>Más tipos</button>}
+        </div>
+
+        <span className="lbl">{tipo === 'futbol' || tipo === 'pichanga' ? 'Minutos que jugó' : 'Duración'}</span>
+        <div className="contador">
+          <button aria-label="Menos minutos" onClick={() => setMinutos(String(Math.max(5, m - (m > 10 ? 10 : 5))))}><Icon name="menos" stroke={2.4} /></button>
+          <b className="num">{m}</b><span>min</span>
+          <button aria-label="Más minutos" onClick={() => setMinutos(String(Math.min(600, m + 10)))}><Icon name="mas" stroke={2.4} /></button>
+        </div>
+
+        <span className="lbl">Intensidad</span>
+        <div className="chips fila-chips" role="radiogroup" aria-label="Intensidad">
+          {['baja', 'moderada', 'alta'].map((i) => (
+            <button key={i} role="radio" aria-checked={intensidad === i} className={`chip${intensidad === i ? ' on' : ''}`} onClick={() => setIntensidad(i)}>
+              {i === 'baja' ? 'Suave' : i === 'moderada' ? 'Moderada' : 'Intensa'}
+            </button>
+          ))}
+        </div>
+        <small className="muted">{textos[intensidad]}</small>
+
+        {modo === 'reloj' && (
+          <label className="field">
+            Calorías activas que marcó el reloj
+            <input inputMode="numeric" value={kcalReloj} onChange={(e) => setKcalReloj(e.target.value.replace(/\D/g, ''))} placeholder="Ej: 520" autoFocus />
+            <small>Estimación por tiempo e intensidad: {fmt(kcalEstimada)} kcal.</small>
+          </label>
+        )}
+        {masOpciones && (
+          <label className="field">
+            Qué hizo (opcional)
+            <textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value)}
+              placeholder={tipo === 'pesas' ? 'Ej: pierna, sentadilla 4×10, prensa 3×12' : 'Ej: partido con amigos, 2 tiempos de 30 min'} />
+          </label>
         )}
 
-        <div className="stack" style={{ gap: 6 }}>
-          <small className="muted">Tipo de ejercicio</small>
-          <div className="type-grid" role="radiogroup" aria-label="Tipo de ejercicio">
-            {Object.entries(EJERCICIOS)
-              .filter(([id]) => todosLosTipos || TIPOS_PRINCIPALES.includes(id) || id === tipo)
-              .map(([id, e]) => (
-                <button key={id} role="radio" aria-checked={tipo === id} className={tipo === id ? 'on' : ''} onClick={() => setTipo(id)}>
-                  <Icon name={e.icono} size={24} />{e.label}
-                </button>
-              ))}
-            {!todosLosTipos && (
-              <button className="mas" onClick={() => setTodosLosTipos(true)}><Icon name="mas" size={24} />Más tipos</button>
-            )}
-          </div>
-        </div>
-
-        <div className="stack" style={{ gap: 8 }}>
-          <span className="field-label">{tipo === 'futbol' || tipo === 'pichanga' ? 'Minutos que jugó' : 'Duración'}</span>
-          <div className="stepper">
-            <button className="btn" aria-label="5 minutos menos" onClick={() => setMinutos(String(Math.max(5, m - 5)))}><Icon name="menos" stroke={2.6} /></button>
-            <div className="valor">
-              <input inputMode="numeric" value={minutos} aria-label="Minutos" onFocus={(e) => e.target.select()}
-                onChange={(e) => setMinutos(e.target.value.replace(/\D/g, '').slice(0, 3))} />
-              <span>min</span>
-            </div>
-            <button className="btn" aria-label="5 minutos más" onClick={() => setMinutos(String(Math.min(600, m + 5)))}><Icon name="mas" stroke={2.6} /></button>
-          </div>
-          <div className="chips compact scroll">
-            {MINUTOS_RAPIDOS.map((v) => (
-              <button key={v} className={`chip${m === v ? ' on' : ''}`} onClick={() => setMinutos(String(v))}>{v} min</button>
-            ))}
-          </div>
-        </div>
-
-        <div className="stack" style={{ gap: 6 }}>
-          <small className="muted">Intensidad</small>
-          <div className="intensity">
-            {['baja', 'moderada', 'alta'].map((i) => (
-              <button key={i} className={intensidad === i ? 'on' : ''} onClick={() => setIntensidad(i)} aria-pressed={intensidad === i}>
-                <b>{i === 'baja' ? 'Suave' : i === 'moderada' ? 'Moderada' : 'Intensa'}</b>
-                <small>{textos[i]}</small>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <label className="field">
-          Qué hizo (opcional)
-          <textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value)}
-            placeholder={tipo === 'pesas' ? 'Ej: pierna, sentadilla 4×10, prensa 3×12' : 'Ej: partido con amigos, 2 tiempos de 30 min'} />
-        </label>
-
-        <div className="stack" style={{ gap: 6 }}>
-          <small className="muted">¿Cómo calcular las calorías?</small>
-          <div className="seg">
-            <button className={modo === 'estimar' ? 'on' : ''} onClick={() => setModo('estimar')}>Estimar</button>
-            <button className={modo === 'reloj' ? 'on' : ''} onClick={() => setModo('reloj')}><Icon name="reloj" size={20} /> Usar mi reloj</button>
-          </div>
-          {modo === 'reloj' && (
-            <label className="field">
-              Calorías activas que marcó el reloj
-              <input inputMode="numeric" value={kcalReloj} onChange={(e) => setKcalReloj(e.target.value.replace(/\D/g, ''))} placeholder="Ej: 520" autoFocus />
-              <small>Use las calorías “activas” del entrenamiento, no las totales del día. Estimación por tiempo e intensidad: {fmt(kcalEstimada)} kcal.</small>
-            </label>
-          )}
-        </div>
-
-        <div className="alert info">
-          Gasto del ejercicio: <b className="num">{fmt(kcal)} kcal</b>. En su balance se cuenta el 75%
-          (<b className="num">{fmt(Math.round(kcal * 0.75))} kcal</b>), porque tanto las fórmulas como los relojes tienden a sobreestimarlo.
-        </div>
+        <div className="totales"><span>{modo === 'reloj' ? 'Según su reloj' : 'Gasto estimado'}</span><b className="num">{fmt(kcal)} kcal</b></div>
         <ErrorBox>{error}</ErrorBox>
-        {existente && <button className="btn ghost danger block" disabled={ocupado} onClick={eliminar}>Eliminar ejercicio</button>}
+        <button className="btn primary big block" disabled={ocupado} onClick={guardar}>{existente ? 'Guardar cambios' : 'Guardar ejercicio'}</button>
+        <div className="row" style={{ justifyContent: 'center', gap: 16, flexWrap: 'wrap' }}>
+          <button className="link-mini" onClick={() => setModo(modo === 'reloj' ? 'estimar' : 'reloj')}>{modo === 'reloj' ? 'Estimar por tiempo' : 'Usar las calorías de mi reloj'}</button>
+          {!masOpciones && <button className="link-mini" onClick={() => setMasOpciones(true)}>Anotar qué hizo</button>}
+        </div>
+        <small className="muted" style={{ textAlign: 'center' }}>En su balance se cuenta el 75% ({fmt(Math.round(kcal * 0.75))} kcal), porque fórmulas y relojes tienden a sobreestimar.</small>
+        {existente && <button className="btn peligro block" disabled={ocupado} onClick={eliminar}>Eliminar ejercicio</button>}
       </div>
     </Modal>
   );
@@ -266,7 +239,9 @@ export function WeightForm({ fecha = todayISO(), onClose }) {
   const toast = useToast();
   const existente = weights.find((w) => w.log_date === fecha);
   const [dia, setDia] = useState(fecha);
-  const [peso, setPeso] = useState(existente ? String(existente.weight_kg) : '');
+  const ultimo = existente?.weight_kg ?? [...weights].sort((a, b) => a.log_date.localeCompare(b.log_date)).at(-1)?.weight_kg ?? null;
+  const [peso, setPeso] = useState(ultimo ? String(ultimo) : '');
+  const [mas, setMas] = useState(!ultimo);
   const [cintura, setCintura] = useState(existente?.waist_cm ? String(existente.waist_cm) : '');
   const [error, setError] = useState(null);
   const [ocupado, setOcupado] = useState(false);
@@ -287,28 +262,40 @@ export function WeightForm({ fecha = todayISO(), onClose }) {
     onClose();
   }
 
+  const p = num(peso) || 0;
+  const mover = (delta) => setPeso(String(Math.round(((num(peso) || ultimo || 70) + delta) * 10) / 10));
   return (
-    <Modal title="Registrar peso" onClose={onClose} footer={
-      <button className="btn primary big block" disabled={ocupado} onClick={guardar}>Guardar peso</button>
-    }>
-      <div className="stack">
-        <label className="field">
-          Fecha
-          <input type="date" value={dia} max={todayISO()} onChange={(e) => setDia(e.target.value)} />
-        </label>
-        <div className="grid2">
-          <label className="field">
-            Peso (kg)
-            <input inputMode="decimal" value={peso} onChange={(e) => setPeso(e.target.value)} placeholder="81,0" autoFocus={!existente}
-              style={{ fontFamily: 'var(--font-display)', fontSize: '1.4rem', fontWeight: 750 }} />
-          </label>
-          <label className="field">
-            Cintura (cm)
-            <input inputMode="decimal" value={cintura} onChange={(e) => setCintura(e.target.value)} placeholder="92" />
-          </label>
+    <Modal title={dia === todayISO() ? 'Peso de hoy' : 'Peso'} onClose={onClose}>
+      <div className="stack hoja-fiel">
+        <div className="contador grande-c">
+          <button aria-label="Bajar 100 gramos" onClick={() => mover(-0.1)}><Icon name="menos" stroke={2.4} /></button>
+          <b className="num">{p ? fmt(p, 1) : '—'}</b><span>kg</span>
+          <button aria-label="Subir 100 gramos" onClick={() => mover(0.1)}><Icon name="mas" stroke={2.4} /></button>
         </div>
-        <ComoMedir />
+        <p className="muted" style={{ textAlign: 'center', margin: '6px 0 4px' }}>Pésese en ayunas, después de ir al baño, para comparar días parecidos.</p>
         <ErrorBox>{error}</ErrorBox>
+        <button className="btn primary big block" disabled={ocupado} onClick={guardar}>Guardar peso</button>
+        {!mas ? (
+          <button className="link-mini centro" onClick={() => setMas(true)}>Escribir el peso, cambiar la fecha o anotar la cintura</button>
+        ) : (
+          <>
+            <div className="grid2">
+              <label className="field">
+                Peso (kg)
+                <input inputMode="decimal" value={peso} onChange={(e) => setPeso(e.target.value)} placeholder="81,0" />
+              </label>
+              <label className="field">
+                Cintura (cm)
+                <input inputMode="decimal" value={cintura} onChange={(e) => setCintura(e.target.value)} placeholder="92" />
+              </label>
+            </div>
+            <label className="field">
+              Fecha
+              <input type="date" value={dia} max={todayISO()} onChange={(e) => setDia(e.target.value)} />
+            </label>
+            <ComoMedir />
+          </>
+        )}
       </div>
     </Modal>
   );
