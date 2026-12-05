@@ -11,7 +11,7 @@ const CLASE = { ok: 'ok', leve: 'leve', exceso: 'exceso', bajo: 'bajo', sin: '' 
 
 /** Mes, como en el rediseño: la cuadrícula sin marco, el detalle del día elegido y el resumen. */
 export default function CalendarPage({ abrirDia }) {
-  const { ctx, metas } = useData();
+  const { ctx, metas, metaDia, estadoDe } = useData();
   const hoy = todayISO();
   const [mes, setMes] = useState(() => {
     const d = fromISO(hoy);
@@ -37,7 +37,7 @@ export default function CalendarPage({ abrirDia }) {
   for (const iso of celdas) {
     if (!iso || iso > hoy) continue;
     const kcal = ctx.intakeByDate.get(iso)?.kcal ?? 0;
-    conteo[estadoDia(kcal, metas.meta, metas.objetivo)]++;
+    conteo[estadoDe(iso, kcal)]++;
     sesiones += ctx.exerciseByDate.get(iso)?.count ?? 0;
     if (kcal) {
       kcalTotal += kcal;
@@ -60,8 +60,8 @@ export default function CalendarPage({ abrirDia }) {
   // Detalle del día elegido
   const selD = fromISO(sel);
   const selKcal = ctx.intakeByDate.get(sel)?.kcal ?? 0;
-  const dif = Math.round(selKcal - metas.meta);
-  const selEst = estadoDia(selKcal, metas.meta, metas.objetivo);
+  const dif = Math.round(selKcal - metaDia(sel).meta);
+  const selEst = estadoDe(sel, selKcal);
   const ayer = toISO(new Date(fromISO(hoy).getTime() - 86400000));
   const nombreSel = sel === hoy ? `Hoy, ${DIAS_SEM[selD.getDay()].toLowerCase()} ${selD.getDate()}`
     : sel === ayer ? `Ayer, ${DIAS_SEM[selD.getDay()].toLowerCase()} ${selD.getDate()}`
@@ -86,7 +86,7 @@ export default function CalendarPage({ abrirDia }) {
             if (!iso) return <span key={`v${i}`} />;
             const futuro = iso > hoy;
             const kcal = ctx.intakeByDate.get(iso)?.kcal ?? 0;
-            const est = futuro ? 'sin' : estadoDia(kcal, metas.meta, metas.objetivo);
+            const est = futuro ? 'sin' : estadoDe(iso, kcal);
             const ej = ctx.exerciseByDate.get(iso);
             return (
               <button key={iso} className={`dia ${CLASE[est]}${iso === hoy ? ' hoy' : ''}${futuro ? ' futuro' : ''}${iso === sel ? ' sel' : ''}`}

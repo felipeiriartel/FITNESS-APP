@@ -329,7 +329,7 @@ function promedioPeso(weights, desde, hasta) {
 }
 
 /** Resumen de una semana (lunes a domingo). */
-export function resumenSemana(lunesISO, ctx, metas, hoyISO) {
+export function resumenSemana(lunesISO, ctx, metas, hoyISO, estadoDe) {
   const domingo = addDays(lunesISO, 6);
   let diasRegistrados = 0;
   let diasEnMeta = 0;
@@ -354,7 +354,7 @@ export function resumenSemana(lunesISO, ctx, metas, hoyISO) {
     kcal += it.kcal;
     proteina += it.protein_g;
     deficit += gastoDelDia(metas, ex?.kcal ?? 0) - it.kcal;
-    if (estadoDia(it.kcal, metas.meta, metas.objetivo) === 'ok') diasEnMeta++;
+    if ((estadoDe ? estadoDe(d, it.kcal) : estadoDia(it.kcal, metas.meta, metas.objetivo)) === 'ok') diasEnMeta++;
   }
   const pesoProm = promedioPeso(ctx.weights, lunesISO, domingo);
   const pesoAnterior = promedioPeso(ctx.weights, addDays(lunesISO, -7), addDays(lunesISO, -1));
@@ -429,8 +429,8 @@ export function racha(intakeByDate, hoyISO) {
 }
 
 /** Análisis de una semana: déficit, baja esperada según el déficit y cambio real de peso. */
-export function analisisSemana(lunesISO, ctx, metas, hoyISO) {
-  const s = resumenSemana(lunesISO, ctx, metas, hoyISO);
+export function analisisSemana(lunesISO, ctx, metas, hoyISO, estadoDe) {
+  const s = resumenSemana(lunesISO, ctx, metas, hoyISO, estadoDe);
   const esperadaG = Math.round(s.perdidaEstimada * 1000); // positivo = debería haber bajado
   const realG = s.cambioReal != null ? Math.round(-s.cambioReal * 1000) : null; // positivo = bajó
   let veredicto = 'sin-datos';

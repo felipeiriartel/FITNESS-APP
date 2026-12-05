@@ -67,6 +67,33 @@ export function Modal({ title, onClose, children, footer, hero, className = '' }
     };
   }, [cerrar]);
 
+  // Con el teclado abierto, la hoja se apoya sobre el teclado y el campo enfocado queda a la vista.
+  const fondoRef = useRef(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const ajustar = () => {
+      const fondo = fondoRef.current;
+      if (!fondo || !vv) return;
+      const teclado = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      fondo.style.bottom = teclado > 60 ? `${teclado}px` : '';
+      fondo.style.top = teclado > 60 ? `${vv.offsetTop}px` : '';
+    };
+    const alEnfocar = (e) => {
+      const el = e.target;
+      if (!el?.matches?.('input, textarea, select')) return;
+      setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 320);
+    };
+    vv?.addEventListener('resize', ajustar);
+    vv?.addEventListener('scroll', ajustar);
+    const fondo = fondoRef.current;
+    fondo?.addEventListener('focusin', alEnfocar);
+    return () => {
+      vv?.removeEventListener('resize', ajustar);
+      vv?.removeEventListener('scroll', ajustar);
+      fondo?.removeEventListener('focusin', alEnfocar);
+    };
+  }, []);
+
   // Deslizar hacia abajo para cerrar.
   const tocar = {
     onTouchStart: (e) => {
@@ -91,7 +118,7 @@ export function Modal({ title, onClose, children, footer, hero, className = '' }
   };
 
   return (
-    <div className={`backdrop${cerrando ? ' closing' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && cerrar()}>
+    <div ref={fondoRef} className={`backdrop${cerrando ? ' closing' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && cerrar()}>
       <div ref={sheetRef} className={`sheet${footer ? ' has-footer' : ''}${hero ? ' con-hero' : ''}${className ? ` ${className}` : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         {hero ? (
           <div className="sheet-hero" {...tocar}>

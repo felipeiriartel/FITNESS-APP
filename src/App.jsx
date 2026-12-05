@@ -24,7 +24,6 @@ import Frecuentes from './components/Frecuentes.jsx';
 import Voz from './components/Voz.jsx';
 import { ElegirDiseno } from './components/Diseno.jsx';
 import { aplicarTema, guardarTema, temaDePerfil, temaLocal } from './lib/preferencias.js';
-import { estadoDia } from './lib/calc.js';
 import { DIAS_CORTOS, addDays, fromISO, startOfWeek } from './lib/dates.js';
 import { ErrorBox, Icon, Logo, ToastProvider, useToast } from './components/ui.jsx';
 
@@ -267,7 +266,7 @@ function Tab({ t, on, onClick, aviso, pos }) {
 
 /** Cada pestaña muestra un dato real en vez de un ícono genérico. */
 function Glifo({ id, pos }) {
-  const { ctx, metas, cerrados, weights } = useData();
+  const { ctx, metas, cerrados, weights, estadoDe } = useData();
   const hoy = todayISO();
   if (id === 'hoy') {
     const d = fromISO(hoy);
@@ -283,7 +282,7 @@ function Glifo({ id, pos }) {
           let c = 'nada';
           if (iso > hoy) c = 'fut';
           else if (kcal && (iso !== hoy || cerrados.has(iso))) {
-            const e = estadoDia(kcal, metas.meta, metas.objetivo);
+            const e = estadoDe(iso, kcal);
             c = e === 'ok' ? 'ok' : e === 'leve' ? 'leve' : 'exceso';
           }
           return <i key={iso} className={c} />;

@@ -24,7 +24,7 @@ const leerSeccion = () => {
 };
 
 export default function Progress({ abrir, irAAjustes }) {
-  const { metas, ctx, weights, profile, reload } = useData();
+  const { metas, estadoDe, ctx, weights, profile, reload } = useData();
   const [rango, setRango] = useState(90);
   const [verTodo, setVerTodo] = useState(false);
   const [seccion, setSeccionState] = useState(leerSeccion);
@@ -47,7 +47,7 @@ export default function Progress({ abrir, irAAjustes }) {
   const cinturas = visibles.filter((w) => w.waist_cm != null).map((w) => ({ date: w.log_date, value: Number(w.waist_cm) }));
 
   const lunes = startOfWeek(hoy);
-  const semanas = Array.from({ length: 8 }, (_, i) => resumenSemana(addDays(lunes, -7 * i), ctx, metas, hoy))
+  const semanas = Array.from({ length: 8 }, (_, i) => resumenSemana(addDays(lunes, -7 * i), ctx, metas, hoy, estadoDe))
     .filter((s) => ctx.inicioISO && s.domingo >= ctx.inicioISO);
 
   const primero = ctx.weights[0];
@@ -294,12 +294,12 @@ const COLOR_EST = { ok: 'var(--verde)', leve: 'var(--amarillo)', exceso: 'var(--
 
 /** Semana en curso como en el rediseño: una frase, las barras por día contra la meta y cuatro datos. */
 function SemanaActual() {
-  const { ctx, metas } = useData();
+  const { ctx, metas, estadoDe } = useData();
   const hoy = todayISO();
   const lunes = startOfWeek(hoy);
   const ayer = addDays(hoy, -1);
-  const r = resumenSemana(lunes, ctx, metas, ayer >= lunes ? ayer : addDays(lunes, -1));
-  const todo = resumenSemana(lunes, ctx, metas, hoy);
+  const r = resumenSemana(lunes, ctx, metas, ayer >= lunes ? ayer : addDays(lunes, -1), estadoDe);
+  const todo = resumenSemana(lunes, ctx, metas, hoy, estadoDe);
   const dias = DIAS_GRAF.map((d, i) => {
     const iso = addDays(lunes, i);
     return { d, iso, kcal: iso <= hoy ? ctx.intakeByDate.get(iso)?.kcal ?? 0 : null };
@@ -324,7 +324,7 @@ function SemanaActual() {
             const bx = 8 + i * w + 8;
             const bw = w - 16;
             const h = x.kcal ? (x.kcal / max) * H : 0;
-            const col = x.iso === hoy ? 'var(--s3)' : COLOR_EST[estadoDia(x.kcal ?? 0, metas.meta, metas.objetivo)] ?? 'var(--s3)';
+            const col = x.iso === hoy ? 'var(--s3)' : COLOR_EST[estadoDe(x.iso, x.kcal ?? 0)] ?? 'var(--s3)';
             return (
               <g key={x.iso}>
                 {h > 0 && <rect x={bx} y={10 + H - h} width={bw} height={h} rx="6" style={{ fill: col }} />}

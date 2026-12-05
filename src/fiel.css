@@ -269,3 +269,16 @@ textarea.txt { min-height: 110px; border-radius: 20px; }
 [data-tema='amarillo'] .esqueleto i { background-image: linear-gradient(90deg, #1c1c1c 0%, #2a2a2a 50%, #1c1c1c 100%); }
 @keyframes brillo { from { background-position: 200% 0; } to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .esqueleto i, .palta { animation: none !important; } }
+
+/* Encabezado de Hoy fijo: la campana y el buscador quedan siempre a mano al bajar. */
+.hoy > .saludo {
+  position: sticky; top: 0; z-index: 15;
+  margin: calc(-14px - env(safe-area-inset-top)) calc(-1 * var(--e4)) 0;
+  padding: calc(10px + env(safe-area-inset-top)) var(--e4) 8px;
+  background: var(--bg);
+}
+/* Lista del +: flechas con el color del diseño, como en los HTML. */
+.op .chev { color: var(--naranjo); }
+[data-tema='amarillo'] .op .chev { color: var(--linea); }
+/* Hojas: con el teclado abierto, la hoja cabe en el espacio que queda. */
+.backdrop .sheet { max-height: calc(100% - 28px - env(safe-area-inset-top)); }

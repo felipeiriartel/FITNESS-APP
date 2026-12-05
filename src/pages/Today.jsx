@@ -37,7 +37,7 @@ function usePop(clave, grupo) {
 }
 
 export default function Today({ fecha, setFecha, abrir, irAProgreso, irAAjustes }) {
-  const { metas, ctx, exercises, water, weights, reload, profile, cerrados, alternarCierre } = useData();
+  const { metas, metaDia, estadoDe, ctx, exercises, water, weights, reload, profile, cerrados, alternarCierre } = useData();
   const toast = useToast();
   const [meals, setMeals] = useState([]);
   const hoy = todayISO();
@@ -69,8 +69,9 @@ export default function Today({ fecha, setFecha, abrir, irAProgreso, irAAjustes 
   const ejerciciosDia = exercises.filter((e) => e.log_date === fecha);
   const kcalEj = ejerciciosDia.reduce((s, e) => s + e.kcal_est, 0);
   const aguaDia = ctx.waterByDate.get(fecha) ?? 0;
-  const estado = estadoDia(consumo.kcal, metas.meta, metas.objetivo);
-  const restante = Math.round(metas.meta - consumo.kcal);
+  const metaHoy = metaDia(fecha).meta;
+  const estado = estadoDe(fecha, consumo.kcal);
+  const restante = Math.round(metaHoy - consumo.kcal);
   const gasto = gastoDelDia(metas, kcalEj);
   const extraEjercicio = Math.round(kcalEj * FACTOR_EJERCICIO);
   const previsto = Math.round(gasto - metas.meta); // déficit si come justo la meta
@@ -80,7 +81,7 @@ export default function Today({ fecha, setFecha, abrir, irAProgreso, irAAjustes 
   const r = racha(ctx.intakeByDate, hoy);
   const esLunes = new Date().getDay() === 1;
   const cerrado = cerrados.has(fecha);
-  const pctKcal = metas.meta > 0 ? Math.min(100, (consumo.kcal / metas.meta) * 100) : 0;
+  const pctKcal = metaHoy > 0 ? Math.min(100, (consumo.kcal / metaHoy) * 100) : 0;
   const cifraRef = usePop(consumo.kcal, fecha);
 
   // Deslizar a la derecha: día anterior. A la izquierda: día siguiente (hasta hoy).
@@ -104,7 +105,7 @@ export default function Today({ fecha, setFecha, abrir, irAProgreso, irAAjustes 
   async function cerrar(si) {
     await alternarCierre(fecha, si);
     if (!si) return;
-    const est = estadoDia(consumo.kcal, metas.meta, metas.objetivo);
+    const est = estadoDe(fecha, consumo.kcal);
     toast(est === 'ok' ? 'Día cerrado en meta' : est === 'leve' ? 'Día cerrado levemente sobre la meta' : 'Día cerrado', 'ok',
       () => alternarCierre(fecha, false));
   }
@@ -159,7 +160,7 @@ export default function Today({ fecha, setFecha, abrir, irAProgreso, irAAjustes 
             <i style={{ transform: `scaleX(${pctKcal / 100})` }} />
           </div>
           <div className="leyenda">
-            <span>Meta del día <b className="num">{fmt(metas.meta)}</b></span>
+            <span>Meta del día <b className="num">{fmt(metaHoy)}</b></span>
             <span className="comido">Comido <b className="num">{fmt(consumo.kcal)}</b></span>
           </div>
           <div className="leyenda extra">
@@ -272,7 +273,7 @@ export default function Today({ fecha, setFecha, abrir, irAProgreso, irAAjustes 
         <section className={`cierre${cerrado ? ' hecho' : ''}`}>
           {cerrado ? (
             <>
-              <div className="t"><b>Día cerrado</b><small className="num">{fmt(consumo.kcal)} de {fmt(metas.meta)} kcal. Así queda en su calendario.</small></div>
+              <div className="t"><b>Día cerrado</b><small className="num">{fmt(consumo.kcal)} de {fmt(metaHoy)} kcal. Así queda en su calendario.</small></div>
               <button className="chip" onClick={() => cerrar(false)}>Reabrir</button>
             </>
           ) : (
@@ -304,7 +305,7 @@ function MacroR({ clase, nombre, valor, meta }) {
 
 /** Los 7 días de la semana (lunes a domingo); el punto muestra cómo quedó cada día. */
 function SemanaTira({ fecha, hoy, setFecha }) {
-  const { ctx, metas, cerrados } = useData();
+  const { ctx, estadoDe, cerrados } = useData();
   const lunes = startOfWeek(fecha);
   return (
     <div className="semana-tira" role="group" aria-label="Días de la semana">
@@ -313,7 +314,7 @@ function SemanaTira({ fecha, hoy, setFecha }) {
         const kcal = ctx.intakeByDate.get(iso)?.kcal ?? 0;
         const futuro = iso > hoy;
         // Hoy se marca solo cuando está cerrado; los días pasados, si tienen registro.
-        const est = !futuro && kcal && (iso !== hoy || cerrados.has(iso)) ? CLASE_ESTADO[estadoDia(kcal, metas.meta, metas.objetivo)] ?? '' : '';
+        const est = !futuro && kcal && (iso !== hoy || cerrados.has(iso)) ? CLASE_ESTADO[estadoDe(iso, kcal)] ?? '' : '';
         return (
           <button key={iso} className={`dia-t${iso === fecha ? ' on' : ''}`} disabled={futuro} aria-pressed={iso === fecha}
             aria-label={formatLargo(iso)} onClick={() => setFecha(iso)}>
