@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase, mensajeError } from '../lib/supabase.js';
 import { comprimirImagen } from '../lib/image.js';
 import { TIPOS_COMIDA } from '../lib/calc.js';
@@ -7,6 +7,7 @@ import { useData } from '../data.jsx';
 import { useSocial } from '../social.jsx';
 import { ErrorBox, Icon, Modal, Spinner, useToast } from './ui.jsx';
 import CameraCapture from './CameraCapture.jsx';
+import { momentoPorHora } from '../lib/preferencias.js';
 
 const PREPARACION = [
   { id: 'sin', label: 'Sin aceite ni mantequilla', texto: 'sin aceite ni mantequilla' },
@@ -29,12 +30,9 @@ function contextoExtra(foto, prep) {
   return partes.join(' ');
 }
 
+/** Comida que corresponde a la hora, según los horarios de la persona (Ajustes). */
 export function tipoPorHora(d = new Date()) {
-  const h = d.getHours();
-  if (h < 11) return 'desayuno';
-  if (h < 16) return 'almuerzo';
-  if (h < 20) return 'once';
-  return 'cena';
+  return momentoPorHora(d);
 }
 
 const itemVacio = () => ({ nombre: '', cantidad: '', gramos: 0, kcal: 0, proteina_g: 0, carbohidratos_g: 0, grasas_g: 0 });
@@ -61,14 +59,25 @@ export function desdeComida(c) {
   };
 }
 
-export default function MealForm({ fecha, onClose, modo = 'foto', inicial: inicialProp, editar }) {
+const PORCIONES = [[0.5, '½'], [1, '1'], [1.5, '1½'], [2, '2']];
+const escalar = (it, f) => ({
+  ...it,
+  gramos: Math.round(n(it.gramos) * f),
+  kcal: Math.round(n(it.kcal) * f),
+  proteina_g: Math.round(n(it.proteina_g) * f * 10) / 10,
+  carbohidratos_g: Math.round(n(it.carbohidratos_g) * f * 10) / 10,
+  grasas_g: Math.round(n(it.grasas_g) * f * 10) / 10,
+});
+
+export default function MealForm({ fecha, onClose, modo = 'foto', inicial: inicialProp, editar, tipoInicial, descripcionInicial, autoAnalizar }) {
   const inicial = inicialProp ?? (editar ? desdeComida(editar) : undefined);
   const { userId, reload } = useData();
   const toast = useToast();
-  const [tipo, setTipo] = useState(inicial?.tipo ?? tipoPorHora());
+  const [tipo, setTipo] = useState(inicial?.tipo ?? tipoInicial ?? tipoPorHora());
   const [conFoto, setConFoto] = useState(modo !== 'texto');
   const [foto, setFoto] = useState(null); // { blob, base64, preview }
-  const [descripcion, setDescripcion] = useState('');
+  const [descripcion, setDescripcion] = useState(descripcionInicial ?? '');
+  const [porcion, setPorcion] = useState(1); // solo al editar: escala todos los alimentos
   const [respuestas, setRespuestas] = useState('');
   const [resultado, setResultado] = useState(null); // respuesta de la IA
   const [items, setItems] = useState(inicial?.items ?? []);
@@ -82,6 +91,20 @@ export default function MealForm({ fecha, onClose, modo = 'foto', inicial: inici
   const [camaraNativa, setCamaraNativa] = useState(false); // si la propia falló
   const [prep, setPrep] = useState(null);
   const camaraRef = useRef(null);
+  const autoHecho = useRef(false);
+  useEffect(() => {
+    // Desde la voz: se calcula apenas se abre.
+    if (autoAnalizar && !autoHecho.current && descripcionInicial?.trim()) {
+      autoHecho.current = true;
+      analizar(false);
+    }
+  });
+
+  function cambiarPorcion(nueva) {
+    const f = nueva / porcion;
+    setItems((prev) => prev.map((it) => escalar(it, f)));
+    setPorcion(nueva);
+  }
   const galeriaRef = useRef(null);
 
   const total = items.reduce(
@@ -336,8 +359,13 @@ export default function MealForm({ fecha, onClose, modo = 'foto', inicial: inici
 
         {resultado && (
           <div className="card stack" style={{ gap: 8 }}>
-            <div className="row between">
+            <div className="row between resultado-cab">
               <h3 style={{ fontSize: '1.2rem' }}>{resultado.plato}</h3>
+              <span key={resultado.total.kcal} className="sello pop" aria-label={`${fmt(resultado.total.kcal)} kcal`}>
+                <b className="num">{fmt(resultado.total.kcal)}</b><small>kcal</small>
+              </span>
+            </div>
+            <div className="row">
               <span className={`pill ${resultado.confianza >= 0.75 ? 'ok' : resultado.confianza >= 0.5 ? 'leve' : 'exceso'}`}>
                 Confianza {fmt(resultado.confianza * 100)}%
               </span>
@@ -374,6 +402,17 @@ export default function MealForm({ fecha, onClose, modo = 'foto', inicial: inici
         {items.length > 0 && (
           <div className="card stack" style={{ gap: 8 }}>
             {!editar && <h3>Revise y ajuste si es necesario</h3>}
+            {editar && (
+              <div className="stack" style={{ gap: 6 }}>
+                <small className="muted">Porción (multiplica todos los alimentos)</small>
+                <div className="chips fila-chips" role="radiogroup" aria-label="Porción">
+                  {PORCIONES.map(([v, t]) => (
+                    <button key={v} role="radio" aria-checked={porcion === v} className={`chip${porcion === v ? ' on' : ''}`}
+                      onClick={() => cambiarPorcion(v)}>{t}</button>
+                  ))}
+                </div>
+              </div>
+            )}
             <label className="field">
               Nombre del registro
               <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej: Almuerzo casero" />

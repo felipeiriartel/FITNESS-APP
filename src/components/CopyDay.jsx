@@ -8,9 +8,13 @@ import { ErrorBox, Icon, Modal, Spinner, useToast } from './ui.jsx';
 
 /** Copia comidas de otro día al día que se está viendo. */
 export default function CopyDay({ fecha, onClose }) {
-  const { userId, reload } = useData();
+  const { userId, reload, ctx } = useData();
   const toast = useToast();
-  const [origen, setOrigen] = useState(addDays(fecha, -1));
+  // Por defecto, el último día anterior con comidas.
+  const [origen, setOrigen] = useState(() => {
+    const dias = [...ctx.intakeByDate.keys()].filter((d) => d < fecha && ctx.intakeByDate.get(d)?.kcal > 0).sort();
+    return dias[dias.length - 1] ?? addDays(fecha, -1);
+  });
   const [comidas, setComidas] = useState(null);
   const [elegidas, setElegidas] = useState(new Set());
   const [ocupado, setOcupado] = useState(false);
@@ -23,7 +27,7 @@ export default function CopyDay({ fecha, onClose }) {
       if (!vigente) return;
       if (e) return setError(e.message);
       setComidas(data ?? []);
-      setElegidas(new Set((data ?? []).map((c) => c.id)));
+      setElegidas(new Set()); // nada marcado: se elige solo lo que se repitió
     });
     return () => {
       vigente = false;
@@ -38,6 +42,13 @@ export default function CopyDay({ fecha, onClose }) {
   });
 
   const seleccion = (comidas ?? []).filter((c) => elegidas.has(c.id));
+  const marcarTipo = (tipo) => setElegidas((prev) => {
+    const delTipo = (comidas ?? []).filter((c) => c.meal_type === tipo);
+    const todos = delTipo.every((c) => prev.has(c.id));
+    const n = new Set(prev);
+    delTipo.forEach((c) => (todos ? n.delete(c.id) : n.add(c.id)));
+    return n;
+  });
   const total = seleccion.reduce((s, c) => s + c.kcal, 0);
 
   async function copiar() {
@@ -49,10 +60,13 @@ export default function CopyDay({ fecha, onClose }) {
       kcal: c.kcal, protein_g: c.protein_g, carbs_g: c.carbs_g, fat_g: c.fat_g,
       items: c.items, ai_confidence: c.ai_confidence, source: c.source,
     }));
-    const { error: e } = await supabase.from('meals').insert(filas);
+    const { data: nuevas, error: e } = await supabase.from('meals').insert(filas).select('id');
     setOcupado(false);
     if (e) return setError(e.message);
-    toast(`${filas.length} ${filas.length === 1 ? 'comida copiada' : 'comidas copiadas'} (${fmt(total)} kcal)`);
+    toast(`${filas.length} ${filas.length === 1 ? 'comida copiada' : 'comidas copiadas'} (${fmt(total)} kcal)`, 'ok', async () => {
+      await supabase.from('meals').delete().in('id', nuevas.map((x) => x.id));
+      reload();
+    });
     await reload();
     onClose();
   }
@@ -68,7 +82,7 @@ export default function CopyDay({ fecha, onClose }) {
       <button className="btn primary big block" disabled={ocupado || !seleccion.length} onClick={copiar}>
         {ocupado ? <><Spinner /> Copiando…</> : seleccion.length
           ? `Copiar ${seleccion.length} ${seleccion.length === 1 ? 'comida' : 'comidas'} · ${fmt(total)} kcal`
-          : 'Elija al menos una comida'}
+          : 'Marque al menos una comida'}
       </button>
     }>
       <div className="stack">
@@ -81,22 +95,31 @@ export default function CopyDay({ fecha, onClose }) {
           Otro día
           <input type="date" value={origen} max={todayISO()} onChange={(e) => e.target.value && setOrigen(e.target.value)} />
         </label>
-        <small className="muted">Comidas del {formatLargo(origen).toLowerCase()}. Desmarque las que no quiera copiar.</small>
+        <small className="muted">Comidas del {formatLargo(origen).toLowerCase()}. Marque solo lo que repitió; se copia a la misma comida del día.</small>
 
         {comidas === null && <div className="empty"><Spinner /></div>}
         {comidas?.length === 0 && <div className="empty"><Icon name="almuerzo" size={36} stroke={1.6} />No hay comidas registradas ese día. Pruebe con otra fecha.</div>}
-        {comidas?.length > 0 && (
-          <div className="list">
-            {comidas.map((c) => (
-              <label className="list-item check" key={c.id} style={{ cursor: 'pointer' }}>
-                <input type="checkbox" checked={elegidas.has(c.id)} onChange={() => alternar(c.id)} />
-                <Icon name={TIPOS_COMIDA.find((t) => t.id === c.meal_type)?.icono ?? 'almuerzo'} className="muted" />
-                <span className="grow item-title" style={{ fontWeight: 600 }}>{c.description}</span>
-                <span className="item-kcal num">{fmt(c.kcal)}</span>
-              </label>
-            ))}
-          </div>
-        )}
+        {comidas?.length > 0 && TIPOS_COMIDA.filter((t) => comidas.some((c) => c.meal_type === t.id)).map((t) => {
+          const delTipo = comidas.filter((c) => c.meal_type === t.id);
+          const todos = delTipo.every((c) => elegidas.has(c.id));
+          return (
+            <div key={t.id} className="cop-bloque">
+              <div className="cop-grupo">
+                <span>{t.label}</span>
+                <button className="link-mini" onClick={() => marcarTipo(t.id)}>{todos ? 'Quitar todo' : `Marcar ${t.label.toLowerCase()}`}</button>
+              </div>
+              <div className="list">
+                {delTipo.map((c) => (
+                  <label className="list-item check" key={c.id} style={{ cursor: 'pointer' }}>
+                    <input type="checkbox" checked={elegidas.has(c.id)} onChange={() => alternar(c.id)} />
+                    <span className="grow item-title" style={{ fontWeight: 600 }}>{c.description}</span>
+                    <span className="item-kcal num">{fmt(c.kcal)}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          );
+        })}
         <ErrorBox>{error}</ErrorBox>
       </div>
     </Modal>

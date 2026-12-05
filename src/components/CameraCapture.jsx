@@ -2,15 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './ui.jsx';
 
-/** Tamaños de plato que se ofrecen (diámetro en cm). 0 = no lo sabe. */
-export const PLATOS = [0, 20, 22, 24, 26, 28, 30];
+/** Diámetro del plato en cm, de 1 en 1. 0 = no lo sabe. */
+export const PLATO_MIN = 10;
+export const PLATO_MAX = 40;
+const PLATO_SUGERIDO = 25;
 const CLAVE_PLATO = 'comidia_plato_cm';
 const MARGEN = 1.12; // el recorte deja un poco de borde alrededor del círculo
 
 export function leerPlato() {
   try {
     const v = Number(localStorage.getItem(CLAVE_PLATO));
-    return PLATOS.includes(v) ? v : 0;
+    return Number.isInteger(v) && v >= PLATO_MIN && v <= PLATO_MAX ? v : 0;
   } catch {
     return 0;
   }
@@ -116,12 +118,16 @@ export default function CameraCapture({ onCapture, onClose, onFallback }) {
         <div className="cam-sheet">
           <b>¿Cuánto mide su plato de lado a lado?</b>
           <small>Mídalo una vez con una regla o huincha. Se guarda en este teléfono.</small>
+          <div className="plato-paso">
+            <button className="cam-btn" aria-label="Un centímetro menos" disabled={plato !== 0 && plato <= PLATO_MIN}
+              onClick={() => cambiarPlato(plato ? plato - 1 : PLATO_SUGERIDO)}><Icon name="menos" size={22} /></button>
+            <b className="num" aria-live="polite">{plato ? `${plato} cm` : 'Sin medir'}</b>
+            <button className="cam-btn" aria-label="Un centímetro más" disabled={plato >= PLATO_MAX}
+              onClick={() => cambiarPlato(plato ? plato + 1 : PLATO_SUGERIDO)}><Icon name="mas" size={22} /></button>
+          </div>
           <div className="chips">
-            {PLATOS.map((cm) => (
-              <button key={cm} className={`chip${plato === cm ? ' on' : ''}`} onClick={() => cambiarPlato(cm)}>
-                {cm ? `${cm} cm` : 'No sé'}
-              </button>
-            ))}
+            <button className={`chip${plato === 0 ? ' on' : ''}`} onClick={() => cambiarPlato(0)}>No sé</button>
+            <button className="chip" onClick={() => setElegirPlato(false)}>Listo</button>
           </div>
         </div>
       )}

@@ -2,11 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { fetchAll, supabase } from './lib/supabase.js';
 import { calcularMetas, construirContexto } from './lib/calc.js';
 import { todayISO } from './lib/dates.js';
+import { cargarCerrados, cerrarDia, configurarHorarios } from './lib/preferencias.js';
 
 const Ctx = createContext(null);
 export const useData = () => useContext(Ctx);
 
-const vacio = { profile: null, weights: [], meals: [], exercises: [], water: [], favorites: [] };
+const vacio = { profile: null, weights: [], meals: [], exercises: [], water: [], favorites: [], cerrados: new Set() };
 
 export function DataProvider({ userId, children }) {
   const [raw, setRaw] = useState(vacio);
@@ -15,16 +16,18 @@ export function DataProvider({ userId, children }) {
 
   const reload = useCallback(async () => {
     try {
-      const [prof, weights, meals, exercises, water, favorites] = await Promise.all([
+      const [prof, weights, meals, exercises, water, favorites, cerrados] = await Promise.all([
         supabase.from('profiles').select('*').eq('user_id', userId).maybeSingle(),
         fetchAll('weight_logs', 'id,log_date,weight_kg,waist_cm,note'),
         fetchAll('meals', 'id,log_date,kcal,protein_g,carbs_g,fat_g'),
         fetchAll('exercise_logs', 'id,log_date,exercise_type,duration_min,intensity,kcal_est,description'),
         fetchAll('water_logs', 'id,log_date,ml,created_at'),
         fetchAll('favorite_meals', '*', 'name'),
+        cargarCerrados(),
       ]);
       if (prof.error) throw prof.error;
-      setRaw({ profile: prof.data, weights, meals, exercises, water, favorites });
+      configurarHorarios(prof.data);
+      setRaw({ profile: prof.data, weights, meals, exercises, water, favorites, cerrados });
       setError(null);
     } catch (e) {
       setError(e.message ?? String(e));
@@ -37,12 +40,23 @@ export function DataProvider({ userId, children }) {
     reload();
   }, [reload]);
 
+  /** Cierra o reabre un día (cambio optimista). */
+  const alternarCierre = useCallback(async (fecha, cerrar) => {
+    setRaw((r) => {
+      const c = new Set(r.cerrados);
+      if (cerrar) c.add(fecha);
+      else c.delete(fecha);
+      return { ...r, cerrados: c };
+    });
+    await cerrarDia(userId, fecha, cerrar);
+  }, [userId]);
+
   const value = useMemo(() => {
     const ctx = construirContexto(raw);
     const hoy = todayISO();
     const metas = raw.profile && ctx.weights.length ? calcularMetas(raw.profile, ctx, hoy) : null;
-    return { ...raw, ctx, metas, userId, loading, error, reload };
-  }, [raw, userId, loading, error, reload]);
+    return { ...raw, ctx, metas, userId, loading, error, reload, alternarCierre };
+  }, [raw, userId, loading, error, reload, alternarCierre]);
 
   // Guarda las metas vigentes en el perfil para que los recordatorios usen las mismas cifras que la app.
   const { metas, profile } = value;

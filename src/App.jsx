@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { configOk, supabase } from './lib/supabase.js';
 import { todayISO } from './lib/dates.js';
+
+// Antes de iniciar sesión se usa el último diseño elegido en este teléfono.
+aplicarTema(temaLocal());
 import { DataProvider, useData } from './data.jsx';
 import Auth, { NuevaClave } from './pages/Auth.jsx';
 import Today from './pages/Today.jsx';
@@ -16,7 +19,13 @@ import QuickActions from './components/QuickActions.jsx';
 import BarcodeScanner from './components/BarcodeScanner.jsx';
 import Suggestions from './components/Suggestions.jsx';
 import CopyDay from './components/CopyDay.jsx';
-import { ExerciseForm, FavoritesPicker, ProfileForm, WeightForm } from './components/forms.jsx';
+import { ExerciseForm, ProfileForm, WeightForm } from './components/forms.jsx';
+import Frecuentes from './components/Frecuentes.jsx';
+import Voz from './components/Voz.jsx';
+import { ElegirDiseno } from './components/Diseno.jsx';
+import { aplicarTema, guardarTema, temaDePerfil, temaLocal } from './lib/preferencias.js';
+import { estadoDia } from './lib/calc.js';
+import { DIAS_CORTOS, addDays, fromISO, startOfWeek } from './lib/dates.js';
 import { ErrorBox, Icon, Logo, ToastProvider, useToast } from './components/ui.jsx';
 
 // Enlace de invitación (?invita=CODIGO): se guarda para usarlo al crear la cuenta.
@@ -85,7 +94,7 @@ function Cargando({ texto }) {
 
 const TABS = [
   { id: 'hoy', label: 'Hoy', icon: 'hoy' },
-  { id: 'calendario', label: 'Calendario', icon: 'calendario' },
+  { id: 'calendario', label: 'Mes', icon: 'calendario' },
   { id: 'ranking', label: 'Ranking', icon: 'trofeo' },
   { id: 'progreso', label: 'Progreso', icon: 'progreso' },
 ];
@@ -99,6 +108,23 @@ function Shell({ email }) {
   const [fecha, setFecha] = useState(todayISO());
   // { id: menu | comida | texto | codigo | sugerir | favoritas | ejercicio | peso, datos }
   const [accion, setAccion] = useState(null);
+  const [tema, setTema] = useState(() => temaDePerfil(profile));
+  const [posRanking, setPosRanking] = useState(null);
+
+  // Diseño: el del perfil; si solo está en este teléfono, se sube al perfil.
+  useEffect(() => {
+    if (!profile) return;
+    const t = temaDePerfil(profile);
+    setTema(t);
+    if (t) aplicarTema(t);
+    if (t && profile.tema !== t && 'tema' in profile) guardarTema(profile.user_id, t);
+  }, [profile]);
+
+  // Posición en el ranking del mes, para la pestaña.
+  useEffect(() => {
+    if (!profile) return;
+    supabase.rpc('ranking_mes').then(({ data }) => setPosRanking(data?.find((x) => x.es_yo)?.posicion ?? null));
+  }, [profile]);
 
   // Vuelta desde Flow (?suscripcion=ok|cancelado|error).
   useEffect(() => {
@@ -148,6 +174,7 @@ function Shell({ email }) {
   }
 
   if (sus && !sus.acceso) return <Paywall />;
+  if (!tema) return <ElegirDiseno actual={null} onElegido={setTema} />;
 
   const irA = (id) => {
     if (id !== tab) setDesde(tab);
@@ -174,27 +201,27 @@ function Shell({ email }) {
           {tab === 'calendario' && <CalendarPage abrirDia={abrirDia} />}
           {tab === 'ranking' && <Ranking abrir={abrir} />}
           {tab === 'progreso' && <Progress abrir={abrir} irAAjustes={() => irA('ajustes')} />}
-          {tab === 'ajustes' && <Settings email={email} volver={() => irA(desde === 'ajustes' ? 'hoy' : desde)} />}
+          {tab === 'ajustes' && <Settings email={email} tema={tema} setTema={setTema} volver={() => irA(desde === 'ajustes' ? 'hoy' : desde)} />}
         </div>
       </main>
 
       <nav className="tabbar" aria-label="Secciones">
         <div className="tabbar-inner">
           <span className={`tab-indicador${posTab < 0 ? ' oculto' : ''}`} style={{ '--i': Math.max(posTab, 0) }} aria-hidden="true" />
-          {TABS.slice(0, 2).map((t) => <Tab key={t.id} t={t} on={tab === t.id} onClick={() => irA(t.id)} />)}
+          {TABS.slice(0, 2).map((t) => <Tab key={t.id} t={t} on={tab === t.id} onClick={() => irA(t.id)} pos={posRanking} />)}
           <div className="fab-wrap">
             <button className="fab" aria-label="Registrar" aria-expanded={a === 'menu'} onClick={() => abrir('menu')}>
               <Icon name="mas" stroke={3} />
             </button>
           </div>
-          {TABS.slice(2).map((t) => <Tab key={t.id} t={t} on={tab === t.id} aviso={t.id === 'ranking' && solicitudes.length > 0} onClick={() => irA(t.id)} />)}
+          {TABS.slice(2).map((t) => <Tab key={t.id} t={t} on={tab === t.id} pos={posRanking} aviso={t.id === 'ranking' && solicitudes.length > 0} onClick={() => irA(t.id)} />)}
         </div>
       </nav>
 
-      {a === 'menu' && <QuickActions fecha={fechaRegistro} onClose={cerrar} abrir={abrir} />}
+      {a === 'menu' && <QuickActions fecha={fechaRegistro} onClose={cerrar} abrir={abrir} tipo={accion.datos?.tipo} />}
       {a === 'comida' && (
         <MealForm key={accion.datos?.editar?.id ?? 'foto'} fecha={accion.datos?.editar?.log_date ?? fechaRegistro} onClose={cerrar}
-          inicial={accion.datos?.inicial} editar={accion.datos?.editar} />
+          inicial={accion.datos?.inicial} editar={accion.datos?.editar} tipoInicial={accion.datos?.tipo} />
       )}
       {a === 'compartida' && (
         <MealForm key={`compartida-${accion.datos.id}`} fecha={accion.datos.log_date}
@@ -209,10 +236,14 @@ function Shell({ email }) {
       )}
       {a === 'amigos' && <AmigosSheet onClose={cerrar} />}
       {a === 'copiar' && <CopyDay fecha={fechaRegistro} onClose={cerrar} />}
-      {a === 'texto' && <MealForm key="texto" modo="texto" fecha={fechaRegistro} onClose={cerrar} />}
+      {a === 'texto' && (
+        <MealForm key={`texto-${accion.datos?.descripcion ?? ''}`} modo="texto" fecha={fechaRegistro} onClose={cerrar}
+          tipoInicial={accion.datos?.tipo} descripcionInicial={accion.datos?.descripcion} autoAnalizar={accion.datos?.auto} />
+      )}
+      {a === 'voz' && <Voz onClose={cerrar} abrir={abrir} tipoInicial={accion.datos?.tipo} />}
       {a === 'codigo' && <BarcodeScanner fecha={fechaRegistro} onClose={cerrar} abrir={abrir} />}
       {a === 'sugerir' && <Suggestions fecha={fechaRegistro} onClose={cerrar} abrir={abrir} />}
-      {a === 'favoritas' && <FavoritesPicker fecha={fechaRegistro} onClose={cerrar} />}
+      {a === 'favoritas' && <Frecuentes fecha={fechaRegistro} onClose={cerrar} abrir={abrir} tipoInicial={accion.datos?.tipo} />}
       {a === 'ejercicio' && (
         <ExerciseForm key={accion.datos?.existente?.id ?? 'nuevo'} fecha={fechaRegistro} onClose={cerrar} existente={accion.datos?.existente} />
       )}
@@ -221,12 +252,59 @@ function Shell({ email }) {
   );
 }
 
-function Tab({ t, on, onClick, aviso }) {
+function Tab({ t, on, onClick, aviso, pos }) {
   return (
     <button className={`tab${on ? ' on' : ''}`} onClick={onClick} aria-current={on ? 'page' : undefined}
       aria-label={aviso ? `${t.label}, solicitud de amistad pendiente` : undefined}>
-      <span className="tab-ico"><Icon name={t.icon} stroke={on ? 2.4 : 2} />{aviso && <i className="tab-aviso" aria-hidden="true" />}</span>
-      {t.label}
+      <span className="tab-ico">
+        <Glifo id={t.id} pos={pos} />
+        {aviso && <i className="tab-aviso" aria-hidden="true" />}
+      </span>
+      <span className="tl">{t.label}</span>
     </button>
+  );
+}
+
+/** Cada pestaña muestra un dato real en vez de un ícono genérico. */
+function Glifo({ id, pos }) {
+  const { ctx, metas, cerrados, weights } = useData();
+  const hoy = todayISO();
+  if (id === 'hoy') {
+    const d = fromISO(hoy);
+    return <span className="gl gl-hoy" aria-hidden="true"><small>{DIAS_CORTOS[(d.getDay() + 6) % 7].toLowerCase()}</small><b className="num">{d.getDate()}</b></span>;
+  }
+  if (id === 'calendario') {
+    const lunes = startOfWeek(hoy);
+    return (
+      <span className="gl gl-mes" aria-hidden="true">
+        {DIAS_CORTOS.map((_, i) => {
+          const iso = addDays(lunes, i);
+          const kcal = ctx.intakeByDate.get(iso)?.kcal ?? 0;
+          let c = 'nada';
+          if (iso > hoy) c = 'fut';
+          else if (kcal && (iso !== hoy || cerrados.has(iso))) {
+            const e = estadoDia(kcal, metas.meta, metas.objetivo);
+            c = e === 'ok' ? 'ok' : e === 'leve' ? 'leve' : 'exceso';
+          }
+          return <i key={iso} className={c} />;
+        })}
+      </span>
+    );
+  }
+  if (id === 'ranking') {
+    if (!pos) return <span className="gl gl-ico" aria-hidden="true"><Icon name="trofeo" size={18} /></span>;
+    return <span className="gl gl-rank" aria-hidden="true"><b className="num">{pos}</b><small>°</small></span>;
+  }
+  // Progreso: los últimos pesajes como una línea.
+  const ult = weights.slice(-8).map((w) => Number(w.weight_kg));
+  if (ult.length < 2) return <span className="gl gl-ico" aria-hidden="true"><Icon name="progreso" size={18} /></span>;
+  const min = Math.min(...ult);
+  const max = Math.max(...ult);
+  const pts = ult.map((v, i) => [1 + (i / (ult.length - 1)) * 31, max === min ? 8 : 2 + ((max - v) / (max - min)) * 12]);
+  const [ux, uy] = pts[pts.length - 1];
+  return (
+    <span className="gl gl-prog" aria-hidden="true">
+      <svg viewBox="-2 -1 38 18"><polyline points={pts.map((p) => p.map((x) => x.toFixed(1)).join(',')).join(' ')} /><circle cx={ux} cy={uy} r="2.2" /></svg>
+    </span>
   );
 }

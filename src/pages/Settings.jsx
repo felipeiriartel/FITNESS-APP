@@ -9,12 +9,13 @@ import { ErrorBox, Icon, useToast } from '../components/ui.jsx';
 import Reminders from '../components/Reminders.jsx';
 import { SuscripcionCard } from '../components/Suscripcion.jsx';
 import { OBJETIVOS } from '../lib/calc.js';
+import { DisenoAjustes, HorariosAjustes } from '../components/Diseno.jsx';
 
 const NOMBRES = {
   weight_logs: 'pesajes', meals: 'comidas', exercise_logs: 'ejercicios', water_logs: 'registros de agua', favorite_meals: 'comidas frecuentes',
 };
 
-export default function Settings({ email, volver }) {
+export default function Settings({ email, volver, tema, setTema }) {
   const { profile, favorites, userId, ctx, metas, reload } = useData();
   const toast = useToast();
   const [error, setError] = useState(null);
@@ -78,12 +79,16 @@ export default function Settings({ email, volver }) {
         </div>
       </section>
 
+      <DisenoAjustes tema={tema} onCambiar={setTema} />
+
       <SuscripcionCard />
 
       <section className="card" id="perfil">
         <h2 style={{ marginBottom: 12 }}>Perfil y objetivo</h2>
         <ProfileForm inicial={profile} textoBoton="Guardar cambios" />
       </section>
+
+      <HorariosAjustes />
 
       <Reminders />
 

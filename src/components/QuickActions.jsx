@@ -1,53 +1,41 @@
 import { todayISO } from '../lib/dates.js';
+import { TIPOS_COMIDA } from '../lib/calc.js';
 import { Icon, Modal } from './ui.jsx';
-import WaterInput from './WaterInput.jsx';
 
-/** Hoja que abre el botón +: reúne todo lo que se puede registrar. */
-export default function QuickActions({ fecha, onClose, abrir }) {
+/**
+ * Hoja que abre el botón +: la foto como acción principal y el resto en una lista.
+ * tipo: si viene de un hueco de la carta («Agregar once»), la comida va a ese momento.
+ */
+export default function QuickActions({ fecha, onClose, abrir, tipo }) {
   const esHoy = fecha === todayISO();
+  const d = tipo ? { tipo } : undefined;
+  const nombreTipo = TIPOS_COMIDA.find((t) => t.id === tipo)?.label;
+  const Op = ({ id, icono, titulo, sub, datos = d }) => (
+    <button className="op" onClick={() => abrir(id, datos)}>
+      <Icon name={icono} size={24} />
+      <span>{titulo}{sub && <small>{sub}</small>}</span>
+      <Icon name="der" size={20} className="chev" />
+    </button>
+  );
   return (
-    <Modal title={esHoy ? '¿Qué quiere registrar?' : 'Registrar en el día elegido'} onClose={onClose}>
-      <div className="actions">
-        <button className="action main" onClick={() => abrir('comida')}>
-          <Icon name="camara" size={30} stroke={1.8} />
-          <span className="stack" style={{ gap: 2 }}>
-            <b>Comida o bebida</b>
-            <small>Tome una foto y la IA calcula calorías y proteína</small>
-          </span>
+    <Modal title={nombreTipo ? `Agregar ${nombreTipo.toLowerCase()}` : esHoy ? 'Registrar' : 'Registrar en el día elegido'} onClose={onClose}>
+      <div className="stack registrar">
+        <button className="btn btn-foto" onClick={() => abrir('comida', d)}>
+          <Icon name="camara" size={30} />
+          <span>Fotografiar comida<small>La IA calcula calorías y proteína</small></span>
         </button>
-        <button className="action" onClick={() => abrir('texto')}>
-          <Icon name="editar" size={26} />
-          <b>Escribir</b>
-          <small>Sin foto</small>
-        </button>
-        <button className="action" onClick={() => abrir('codigo')}>
-          <Icon name="codigo" size={26} />
-          <b>Código</b>
-          <small>De barras</small>
-        </button>
-        <button className="action" onClick={() => abrir('favoritas')}>
-          <Icon name="estrella" size={26} />
-          <b>Frecuente</b>
-          <small>Con un toque</small>
-        </button>
-        <button className="action" onClick={() => abrir('ejercicio')}>
-          <Icon name="ejercicio" size={26} />
-          <b>Ejercicio</b>
-          <small>Pesas, fútbol…</small>
-        </button>
-        <button className="action" onClick={() => abrir('peso')}>
-          <Icon name="peso" size={26} />
-          <b>Peso</b>
-          <small>Y cintura</small>
-        </button>
-        <button className="action" onClick={() => abrir('sugerir')}>
-          <Icon name="idea" size={26} />
-          <b>¿Qué como?</b>
-          <small>Ideas con lo que queda</small>
-        </button>
-        <div className="water-quick">
-          <div className="section-title"><span className="badge agua"><Icon name="agua" size={18} /></span><b>Agua</b></div>
-          <WaterInput fecha={fecha} />
+        <div className="lista-op">
+          <Op id="texto" icono="editar" titulo="Escribir lo que comió" sub="Sin foto, con porciones" />
+          <Op id="voz" icono="mic" titulo="Decirlo en voz alta" sub="Más rápido que escribir" />
+          <Op id="favoritas" icono="estrella" titulo="Frecuentes y alimentos" sub="Repetir con un toque o buscar un alimento" />
+          <Op id="codigo" icono="codigo" titulo="Código de barras" sub="Productos envasados" />
+          {!tipo && (
+            <>
+              <Op id="ejercicio" icono="ejercicio" titulo="Ejercicio" sub="Pesas, fútbol, caminata" />
+              <Op id="peso" icono="peso" titulo="Peso" sub="Y cintura" />
+              <Op id="sugerir" icono="idea" titulo="¿Qué puedo comer?" sub="Ideas con lo que le queda" />
+            </>
+          )}
         </div>
       </div>
     </Modal>

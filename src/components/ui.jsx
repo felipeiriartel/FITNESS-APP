@@ -125,12 +125,14 @@ export const useToast = () => useContext(ToastCtx);
 export function ToastProvider({ children }) {
   const [items, setItems] = useState([]);
   const id = useRef(0);
-  const toast = useCallback((texto, tipo = 'ok') => {
+  const quitar = useCallback((n) => setItems((p) => p.filter((t) => t.n !== n)), []);
+  /** toast(texto, tipo = 'ok', deshacer?): con deshacer se muestra el botón «Deshacer». */
+  const toast = useCallback((texto, tipo = 'ok', deshacer) => {
     const n = ++id.current;
     vibrar(tipo === 'error' ? [30, 40, 30] : 12);
-    setItems((p) => [...p.slice(-2), { n, texto, tipo }]);
-    setTimeout(() => setItems((p) => p.filter((t) => t.n !== n)), tipo === 'error' ? 4500 : 2600);
-  }, []);
+    setItems((p) => [...p.slice(-2), { n, texto, tipo, deshacer }]);
+    setTimeout(() => quitar(n), tipo === 'error' ? 4500 : deshacer ? 4200 : 2600);
+  }, [quitar]);
   return (
     <ToastCtx.Provider value={toast}>
       {children}
@@ -138,12 +140,43 @@ export function ToastProvider({ children }) {
         {items.map((t) => (
           <div key={t.n} className={`toast ${t.tipo}`}>
             <Icon name={t.tipo === 'error' ? 'alerta' : 'exito'} />
-            {t.texto}
+            <span className="grow">{t.texto}</span>
+            {t.deshacer && (
+              <button className="toast-deshacer" onClick={() => { quitar(t.n); t.deshacer(); }}>Deshacer</button>
+            )}
           </div>
         ))}
       </div>
     </ToastCtx.Provider>
   );
+}
+
+/** Sin movimiento si la persona lo pidió en su teléfono. */
+export const quieto = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/** Cifra que cuenta desde el valor anterior hasta el nuevo (700 ms). */
+export function Contador({ valor, decimales = 0, className }) {
+  const [mostrado, setMostrado] = useState(valor);
+  const previo = useRef(valor);
+  useEffect(() => {
+    const de = previo.current;
+    previo.current = valor;
+    if (quieto() || de === valor) {
+      setMostrado(valor);
+      return undefined;
+    }
+    const t0 = performance.now();
+    let raf;
+    const paso = (t) => {
+      const k = Math.min(1, (t - t0) / 700);
+      const e = 1 - (1 - k) ** 4;
+      setMostrado(de + (valor - de) * e);
+      if (k < 1) raf = requestAnimationFrame(paso);
+    };
+    raf = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(raf);
+  }, [valor]);
+  return <span className={className}>{fmt(decimales ? mostrado : Math.round(mostrado), decimales)}</span>;
 }
 
 /* ---------------- Anillo de calorías ---------------- */
@@ -216,6 +249,9 @@ const PATHS = {
   estrella: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z',
   mas: 'M12 5v14M5 12h14',
   menos: 'M5 12h14',
+  mic: 'M9 6a3 3 0 016 0v5a3 3 0 01-6 0zM5.5 11a6.5 6.5 0 0013 0M12 17.5V21M8.5 21h7',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  deshacer: 'M9 8H4V3M4.5 8A8 8 0 1112 20',
   trofeo: 'M8 4h8v5a4 4 0 01-8 0zM8 6H5c0 3 1.5 4.5 3.5 5M16 6h3c0 3-1.5 4.5-3.5 5M12 13v4M8.5 20.5h7M10 17h4v3.5h-4z',
   corona: 'M4.5 15L3.5 7l5 3.5L12 5l3.5 5.5 5-3.5-1 8zM5 19h14',
   campana: 'M6 9a6 6 0 0112 0c0 6 2.5 8 2.5 8h-17S6 15 6 9zM10 20.5a2.2 2.2 0 004 0',

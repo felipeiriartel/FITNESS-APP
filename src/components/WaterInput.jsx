@@ -4,14 +4,14 @@ import { fmt } from '../lib/format.js';
 import { useData } from '../data.jsx';
 import { useToast } from './ui.jsx';
 
-const RAPIDOS = [250, 500, 750, 1000];
+const RAPIDOS = [250, 500, 1000];
 const etiqueta = (ml) => (ml >= 1000 ? `${fmt(ml / 1000, 2)} L` : `${ml} ml`);
 
 /**
  * Registro de agua: botones rápidos y, para otra cantidad,
  * una barra deslizable sincronizada con un campo para escribir los ml.
  */
-export default function WaterInput({ fecha }) {
+export default function WaterInput({ fecha, children }) {
   const { userId, reload } = useData();
   const toast = useToast();
   const [otra, setOtra] = useState(false);
@@ -25,10 +25,13 @@ export default function WaterInput({ fecha }) {
       return;
     }
     setOcupado(true);
-    const { error } = await supabase.from('water_logs').insert({ user_id: userId, log_date: fecha, ml: valor });
+    const { data, error } = await supabase.from('water_logs').insert({ user_id: userId, log_date: fecha, ml: valor }).select('id').single();
     setOcupado(false);
     if (error) return toast(error.message, 'error');
-    toast(`${etiqueta(valor)} de agua registrados`);
+    toast(`Se sumaron ${etiqueta(valor)} de agua`, 'ok', async () => {
+      await supabase.from('water_logs').delete().eq('id', data.id);
+      reload();
+    });
     setOtra(false);
     reload();
   }
@@ -40,16 +43,16 @@ export default function WaterInput({ fecha }) {
 
   return (
     <div className="stack" style={{ gap: 10 }}>
-      <div className="water-buttons">
+      <div className="chips water-buttons">
         {RAPIDOS.map((v) => (
-          <button key={v} className="btn small" disabled={ocupado} onClick={() => agregar(v)}>
-            +{v >= 1000 ? '1 L' : v}
+          <button key={v} className="chip" disabled={ocupado} onClick={() => agregar(v)}>
+            +{v >= 1000 ? '1 L' : `${v} ml`}
           </button>
         ))}
+        {!otra && <button className="chip sutil" onClick={() => setOtra(true)}>Otra</button>}
+        {children}
       </div>
-      {!otra ? (
-        <button className="btn small ghost block" onClick={() => setOtra(true)}>Otra cantidad</button>
-      ) : (
+      {otra && (
         <div className="water-custom">
           <input
             type="range" min="50" max="2000" step="50"
