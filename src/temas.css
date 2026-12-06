@@ -108,12 +108,12 @@
   --r-card: 22px;
   --r-ctl: 14px;
   --r-chip: 999px;
-  /* Letra más formal: IBM Plex Sans, en pesos medios */
-  --font-display: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
-  --font-body: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
-  --peso-titulo: 600;
-  --peso-texto: 400;
-  --peso-cifra: 600;
+  /* La misma familia en negrita de Colorido (decisión de Franklin, 5-12-2026: «como Zara, más en negrita») */
+  --font-display: 'Helvetica Neue', 'Archivo', Helvetica, Arial, sans-serif;
+  --font-body: 'Helvetica Neue', 'Archivo', Helvetica, Arial, sans-serif;
+  --peso-titulo: 800;
+  --peso-texto: 500;
+  --peso-cifra: 900;
 }
 
 /* ---------------- Base común ---------------- */
@@ -617,12 +617,10 @@ html[data-tema] { background: var(--bg); }
 .sello b { font-size: 1.8rem; font-weight: var(--peso-cifra); letter-spacing: -0.04em; }
 .sello small { font-size: 0.75rem; font-weight: 700; color: inherit; }
 @keyframes estampa {
-  0% { transform: rotate(-6deg) scale(1.5); opacity: 0; }
-  55% { transform: rotate(-6deg) scale(0.92); opacity: 1; }
-  78% { transform: rotate(-6deg) scale(1.05); }
-  100% { transform: rotate(-6deg) scale(1); }
+  0% { transform: rotate(-6deg) scale(1.35); opacity: 0; }
+  100% { transform: rotate(-6deg) scale(1); opacity: 1; }
 }
-@keyframes golpe { 0% { transform: scale(1); } 35% { transform: scale(1.18); } 65% { transform: scale(0.96); } 100% { transform: scale(1); } }
+@keyframes golpe { 0% { transform: scale(1.14); } 100% { transform: scale(1); } }
 .sello.pop { animation: estampa 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both; }
 .plato .k.pop b { animation: golpe 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s both; }
 .grande b.pop { animation: golpe 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.5s both; }

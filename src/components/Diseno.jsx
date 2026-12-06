@@ -7,7 +7,7 @@ import { Icon, Logo, useToast } from './ui.jsx';
 
 const OPCIONES = [
   { id: 'pasteleria', titulo: 'Colorido', texto: 'Claro y cálido: bloques de color, esquinas redondas y letra en negrita.' },
-  { id: 'amarillo', titulo: 'Amarillo y negro', texto: 'Oscuro y sobrio: un solo color de acción y una letra más formal.' },
+  { id: 'amarillo', titulo: 'Amarillo y negro', texto: 'Oscuro y sobrio: negro, con el amarillo solo para lo importante.' },
 ];
 
 /** Vista previa en miniatura de cada diseño (se dibuja con los colores del tema, no con una foto). */

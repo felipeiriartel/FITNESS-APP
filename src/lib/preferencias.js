@@ -5,7 +5,7 @@ import { supabase } from './supabase.js';
 
 export const TEMAS = {
   pasteleria: { label: 'Colorido', detalle: 'Claro, con bloques de color y letra en negrita', themeColor: '#eef0ea' },
-  amarillo: { label: 'Amarillo y negro', detalle: 'Oscuro, un solo color de acción y letra más formal', themeColor: '#0d0d0d' },
+  amarillo: { label: 'Amarillo y negro', detalle: 'Oscuro, con el amarillo solo para lo importante', themeColor: '#0d0d0d' },
 };
 export const TEMA_POR_DEFECTO = 'pasteleria';
 

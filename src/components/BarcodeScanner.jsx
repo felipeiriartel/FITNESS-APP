@@ -171,11 +171,11 @@ export default function BarcodeScanner({ fecha, onClose, abrir }) {
               <div className="alert warn">{camaraError}</div>
             )}
             <ErrorBox>{error}</ErrorBox>
-            <span className="lbl">O escriba los números</span>
+            <label className="lbl" htmlFor="codigo-num">O escriba los números</label>
             <form className="row" onSubmit={(e) => { e.preventDefault(); if (codigo.length >= 6) consultar(codigo); }}>
               <label className="buscador grow">
                 <Icon name="codigo" size={20} />
-                <input inputMode="numeric" placeholder="7802900…" value={codigo} autoComplete="off" aria-label="Números del código de barras"
+                <input id="codigo-num" inputMode="numeric" placeholder="7802900…" value={codigo} autoComplete="off"
                   onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))} />
               </label>
               <button className="btn primary" disabled={codigo.length < 6}>Buscar</button>
