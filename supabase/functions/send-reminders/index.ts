@@ -17,13 +17,20 @@ const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE
   auth: { persistSession: false },
 });
 
-type Recordatorios = { activo?: boolean; agua?: string[]; calorias?: string | null };
+type Recordatorios = { activo?: boolean; agua?: string[]; calorias?: string | null; comidas?: boolean; cierre?: string | null };
 type Perfil = {
   user_id: string;
   recordatorios: Recordatorios | null;
   zona_horaria: string | null;
   metas_cache: { meta?: number; proteina?: number; agua?: number } | null;
+  horarios: Record<string, string> | null;
 };
+
+// Horarios de comida (inicio de cada una), como en la app (profiles.horarios).
+const MOMENTOS = ["desayuno", "almuerzo", "once", "cena"] as const;
+const NOMBRE: Record<string, string> = { desayuno: "desayuno", almuerzo: "almuerzo", once: "once", cena: "cena" };
+const HORARIOS_INICIALES: Record<string, string> = { desayuno: "05:00", almuerzo: "11:00", once: "16:00", cena: "20:00" };
+const CIERRE_INICIAL = "22:00";
 type Mensaje = { title: string; body: string; tag: string; url?: string };
 
 async function secreto(nombre: string): Promise<string> {
@@ -65,6 +72,20 @@ const toca = (hhmm: string | null | undefined, minutos: number) => {
   return d >= 0 && d < 15;
 };
 
+const aHHMM = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+
+/** Igual que horaAvisoComida en la app: una hora antes de la siguiente comida; la cena, 1 h 30 después de su inicio. */
+function horaAvisoComida(momento: string, horarios: Record<string, string> | null) {
+  const h = { ...HORARIOS_INICIALES, ...(horarios ?? {}) };
+  const valida = (x: string) => /^\d{2}:\d{2}$/.test(x ?? "");
+  const i = MOMENTOS.indexOf(momento as typeof MOMENTOS[number]);
+  const inicio = aMinutos(valida(h[momento]) ? h[momento] : HORARIOS_INICIALES[momento]);
+  const sig = MOMENTOS[i + 1];
+  let min = momento === "cena" ? inicio + 90 : aMinutos(valida(h[sig]) ? h[sig] : HORARIOS_INICIALES[sig]) - 60;
+  if (min <= inicio) min = inicio + 60;
+  return aHHMM(Math.min(min, 23 * 60 + 45));
+}
+
 const fmt = (n: number, dec = 0) => n.toLocaleString("es-CL", { minimumFractionDigits: dec, maximumFractionDigits: dec });
 const litros = (ml: number) => `${(ml / 1000).toLocaleString("es-CL", { maximumFractionDigits: 2 })} L`;
 
@@ -77,7 +98,7 @@ function sumarDia(fecha: string, n: number) {
 async function datosDelDia(userId: string, fecha: string) {
   const [agua, comidas, historial] = await Promise.all([
     admin.from("water_logs").select("ml").eq("user_id", userId).eq("log_date", fecha),
-    admin.from("meals").select("kcal, protein_g").eq("user_id", userId).eq("log_date", fecha),
+    admin.from("meals").select("kcal, protein_g, meal_type").eq("user_id", userId).eq("log_date", fecha),
     admin.from("meals").select("log_date").eq("user_id", userId).gte("log_date", sumarDia(fecha, -90)).lte("log_date", fecha),
   ]);
   const ml = (agua.data ?? []).reduce((s, r) => s + Number(r.ml), 0);
@@ -86,7 +107,8 @@ async function datosDelDia(userId: string, fecha: string) {
   const dias = new Set((historial.data ?? []).map((r) => r.log_date as string));
   let racha = 0;
   for (let d = dias.has(fecha) ? fecha : sumarDia(fecha, -1); dias.has(d); d = sumarDia(d, -1)) racha++;
-  return { ml, kcal, proteina, nComidas: comidas.data?.length ?? 0, racha };
+  const tipos = new Set((comidas.data ?? []).map((r) => r.meal_type as string));
+  return { ml, kcal, proteina, nComidas: comidas.data?.length ?? 0, racha, tipos };
 }
 
 function mensajeAgua(ml: number, meta: number): Mensaje | null {
@@ -128,6 +150,41 @@ function mensajeCalorias(d: Awaited<ReturnType<typeof datosDelDia>>, meta: numbe
   };
 }
 
+function mensajeComida(momento: string, d: Awaited<ReturnType<typeof datosDelDia>>, meta?: number): Mensaje | null {
+  if (d.tipos.has(momento)) return null; // ya la registró
+  const quedan = meta ? Math.round(meta - d.kcal) : null;
+  const articulo = momento === "once" ? "la" : "el";
+  const nombre = NOMBRE[momento];
+  return {
+    title: `🍽️ ¿Ya registró ${articulo} ${nombre}?`,
+    body: quedan != null && quedan > 0
+      ? `Anótelo con una foto o desde frecuentes. Hoy le quedan ${fmt(quedan)} kcal.`
+      : "Anótelo con una foto o desde frecuentes para que su día quede completo.",
+    tag: `comida-${momento}`,
+  };
+}
+
+function mensajeCierre(d: Awaited<ReturnType<typeof datosDelDia>>, meta?: number): Mensaje {
+  if (d.nComidas === 0) {
+    return {
+      title: "🌙 Antes de dormir",
+      body: "Hoy no tiene comidas registradas. Anótelas y cierre el día para que cuente en su racha y en el ranking.",
+      tag: "cierre",
+    };
+  }
+  const resumen = meta ? `Lleva ${fmt(d.kcal)} de ${fmt(meta)} kcal.` : `Lleva ${fmt(d.kcal)} kcal.`;
+  return {
+    title: "🌙 Cierre su día",
+    body: `${resumen} Revise que esté todo anotado y cierre el día en Comidia.`,
+    tag: "cierre",
+  };
+}
+
+async function diaCerrado(userId: string, fecha: string) {
+  const { data } = await admin.from("dias_cerrados").select("log_date").eq("user_id", userId).eq("log_date", fecha).maybeSingle();
+  return Boolean(data);
+}
+
 async function suscripciones(userIds: string[]) {
   const { data } = await admin.from("push_subscriptions").select("id, user_id, endpoint, p256dh, auth").in("user_id", userIds);
   return data ?? [];
@@ -156,7 +213,7 @@ async function enviarA(subs: (Suscripcion & { id: string })[], mensaje: Mensaje)
 async function ejecutarProgramado() {
   const { data: perfiles, error } = await admin
     .from("profiles")
-    .select("user_id, recordatorios, zona_horaria, metas_cache")
+    .select("user_id, recordatorios, zona_horaria, metas_cache, horarios")
     .filter("recordatorios->>activo", "eq", "true");
   if (error) throw error;
   if (!perfiles?.length) return { revisados: 0, enviados: 0 };
@@ -170,7 +227,10 @@ async function ejecutarProgramado() {
     const { fecha, minutos } = ahoraLocal(p.zona_horaria || "America/Santiago");
     const tocaAgua = (r.agua ?? []).some((h) => toca(h, minutos));
     const tocaCalorias = toca(r.calorias, minutos);
-    if (!tocaAgua && !tocaCalorias) continue;
+    // Aviso por comida y cierre del día: activos por defecto si la persona no los ha cambiado.
+    const comidasToca = r.comidas === false ? [] : MOMENTOS.filter((m) => toca(horaAvisoComida(m, p.horarios), minutos));
+    const tocaCierre = toca(r.cierre === undefined ? CIERRE_INICIAL : r.cierre, minutos);
+    if (!tocaAgua && !tocaCalorias && !comidasToca.length && !tocaCierre) continue;
 
     const metas = p.metas_cache ?? {};
     const d = await datosDelDia(p.user_id, fecha);
@@ -180,6 +240,13 @@ async function ejecutarProgramado() {
     }
     if (tocaCalorias && metas.meta) {
       enviados += await enviarA(propias, mensajeCalorias(d, metas.meta, metas.proteina ?? 0));
+    }
+    for (const m of comidasToca) {
+      const msg = mensajeComida(m, d, metas.meta);
+      if (msg) enviados += await enviarA(propias, msg);
+    }
+    if (tocaCierre && !(await diaCerrado(p.user_id, fecha))) {
+      enviados += await enviarA(propias, mensajeCierre(d, metas.meta));
     }
   }
   return { revisados: perfiles.length, enviados };
@@ -205,7 +272,7 @@ Deno.serve(async (req) => {
     if (!subs.length) return json({ error: "Este teléfono aún no tiene los recordatorios activados." }, 400);
     const enviados = await enviarA(subs, {
       title: "🔔 Recordatorios activados",
-      body: "Así le llegarán los avisos de agua y de las calorías que le quedan.",
+      body: "Así le llegarán los avisos de agua, de cada comida, de las calorías que le quedan y del cierre del día.",
       tag: "prueba",
     });
     if (!enviados) return json({ error: "No se pudo entregar la notificación de prueba. Vuelva a activar los recordatorios." }, 502);

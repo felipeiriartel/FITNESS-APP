@@ -5,7 +5,9 @@ import { mensajeError, supabase } from './supabase.js';
 const VAPID_PUBLICA = import.meta.env.VITE_VAPID_PUBLIC_KEY
   || 'BGrdVTHNI8H2oaWGR0KBNYnv2onL3u2AWxEggvCUGYG7l3tKx-wT3THzExTcgjAIakBC6z7rTUJ3hvsj-VPU2w4';
 
-export const RECORDATORIOS_INICIALES = { activo: false, agua: ['11:00', '16:00'], calorias: '20:00' };
+// comidas: aviso si una comida no se ha registrado (hora según los horarios de comida del perfil).
+// cierre: aviso para revisar y cerrar el día, si no está cerrado.
+export const RECORDATORIOS_INICIALES = { activo: false, agua: ['11:00', '16:00'], calorias: '20:00', comidas: true, cierre: '22:00' };
 
 export const esIOS = () =>
   /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

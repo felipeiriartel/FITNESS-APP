@@ -5,6 +5,7 @@ import {
   RECORDATORIOS_INICIALES, activarEnEsteTelefono, desactivarEnEsteTelefono, enviarPrueba, soporte, suscripcionActual,
 } from '../lib/push.js';
 import { useData } from '../data.jsx';
+import { MOMENTOS, horaAvisoComida, horarios } from '../lib/preferencias.js';
 import { ErrorBox, Icon, Modal, Spinner, useToast } from './ui.jsx';
 
 const zonaLocal = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Santiago';
@@ -107,7 +108,11 @@ export default function NotifButton({ irAAjustes }) {
                 <p className="muted">Le avisaremos en este teléfono:</p>
                 <ul className="bell-list">
                   <li><Icon name="agua" /> Agua: {horas.length ? horas.join(' · ') : 'sin horarios'}</li>
+                  {conf.comidas !== false && (
+                    <li><Icon name="desayuno" /> Comidas sin registrar: {MOMENTOS.map((m) => horaAvisoComida(m, horarios())).join(' · ')}</li>
+                  )}
                   <li><Icon name="almuerzo" /> Calorías que le quedan: {conf.calorias ?? 'sin horario'}</li>
+                  <li><Icon name="cena" /> Cierre del día: {conf.cierre ?? 'sin horario'}</li>
                 </ul>
                 <div className="grid2">
                   <button className="btn small" disabled={ocupado} onClick={probar}>Enviar prueba</button>

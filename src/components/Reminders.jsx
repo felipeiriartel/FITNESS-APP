@@ -4,6 +4,7 @@ import {
   RECORDATORIOS_INICIALES, activarEnEsteTelefono, desactivarEnEsteTelefono, enviarPrueba, esIOS, soporte, suscripcionActual,
 } from '../lib/push.js';
 import { fmt } from '../lib/format.js';
+import { MOMENTOS, horaAvisoComida, horarios } from '../lib/preferencias.js';
 import { useData } from '../data.jsx';
 import { ErrorBox, Icon, Spinner, useToast } from './ui.jsx';
 
@@ -95,7 +96,7 @@ export default function Reminders() {
         {telefonoActivo === null ? null : <span className={`pill ${activo ? 'ok' : 'sin'}`}>{activo ? 'Activados' : 'Apagados'}</span>}
       </div>
       <p className="muted">
-        Avisos en su teléfono para tomar agua (cuánto le falta) y para saber cuántas calorías le quedan para su meta del día.
+        Avisos en su teléfono para tomar agua, registrar cada comida, saber cuántas calorías le quedan y cerrar el día.
       </p>
 
       {estado === 'instalar-ios' && (
@@ -149,6 +150,41 @@ export default function Reminders() {
                 </div>
               ) : (
                 <button className="btn small ghost" onClick={() => setConf((c) => ({ ...c, calorias: '20:00' }))}><Icon name="mas" size={18} /> Agregar hora</button>
+              )}
+            </div>
+          </div>
+
+          <div className="stack" style={{ gap: 10 }}>
+            <div className="reminder-head">
+              <span className="badge"><Icon name="desayuno" size={18} /></span>
+              <div className="grow">
+                <b>Cada comida</b>
+                <small>Si a esta hora aún no registra la comida, le avisa. Se ajusta a sus horarios de comida.</small>
+              </div>
+            </div>
+            <label className="check">
+              <input type="checkbox" checked={conf.comidas !== false} onChange={(e) => setConf((c) => ({ ...c, comidas: e.target.checked }))} />
+              <span>{MOMENTOS.map((m) => `${m[0].toUpperCase()}${m.slice(1)} ${horaAvisoComida(m, horarios())}`).join(' · ')}</span>
+            </label>
+          </div>
+
+          <div className="stack" style={{ gap: 10 }}>
+            <div className="reminder-head">
+              <span className="badge"><Icon name="cena" size={18} /></span>
+              <div className="grow">
+                <b>Cierre del día</b>
+                <small>Le recuerda revisar lo anotado y cerrar el día, si todavía no lo cierra.</small>
+              </div>
+            </div>
+            <div className="times">
+              {conf.cierre ? (
+                <div className="time-chip">
+                  <input type="time" step="900" value={conf.cierre} aria-label="Recordatorio de cierre del día"
+                    onChange={(e) => setConf((c) => ({ ...c, cierre: e.target.value }))} />
+                  <button className="icon-btn" title="Quitar" onClick={() => setConf((c) => ({ ...c, cierre: null }))}><Icon name="x" size={16} /></button>
+                </div>
+              ) : (
+                <button className="btn small ghost" onClick={() => setConf((c) => ({ ...c, cierre: '22:00' }))}><Icon name="mas" size={18} /> Agregar hora</button>
               )}
             </div>
           </div>

@@ -88,6 +88,19 @@ export function momentoPorHora(d = new Date(), hor = horariosActuales) {
   return actual;
 }
 
+/**
+ * Hora del aviso de cada comida (si a esa hora aún no la registra): una hora antes de que empiece la
+ * siguiente; la cena, una hora y media después de su inicio. La misma regla usa la función send-reminders.
+ */
+export function horaAvisoComida(momento, hor = horariosActuales) {
+  const h = { ...HORARIOS_INICIALES, ...hor };
+  const i = MOMENTOS.indexOf(momento);
+  const inicio = aMin(h[momento]);
+  let min = momento === 'cena' ? inicio + 90 : aMin(h[MOMENTOS[i + 1]]) - 60;
+  if (min <= inicio) min = inicio + 60;
+  return aHHMM(Math.min(min, 23 * 60 + 45));
+}
+
 /* ---------------- Días cerrados ---------------- */
 const CLAVE_CERR = 'comidia_dias_cerrados';
 let cerradosEnBase = true;
