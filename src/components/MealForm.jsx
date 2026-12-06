@@ -372,6 +372,24 @@ export default function MealForm({ fecha, onClose, modo = 'foto', inicial: inici
   }
 
   /* ---------- Editar una comida de la carta ---------- */
+  // Compartir con amigos que comieron lo mismo (al guardar se les envía una copia).
+  const bloqueCompartir = soloAmigos.length > 0 && !inicial?.compartida && (
+    <div className="stack compartir" style={{ gap: 6 }}>
+      <span className="compartir-titulo"><Icon name="compartir" size={18} /> ¿Alguien comió lo mismo? Compártalo</span>
+      <div className="chips compact">
+        {soloAmigos.map((a) => {
+          const on = compartirCon.includes(a.user_id);
+          return (
+            <button type="button" key={a.user_id} className={`chip${on ? ' on' : ''}`} aria-pressed={on}
+              onClick={() => setCompartirCon((p) => (on ? p.filter((x) => x !== a.user_id) : [...p, a.user_id]))}>
+              {a.nombre.split(' ')[0]}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
   if (vista === 'editar') {
     return (
       <Modal title="Editar" onClose={() => onClose(false)}>
@@ -392,9 +410,10 @@ export default function MealForm({ fecha, onClose, modo = 'foto', inicial: inici
             <span>Calorías <b className="num">{fmt(total.kcal)} kcal</b></span>
             <span>Proteína <b className="num">{fmt(total.p)} g</b></span>
           </div>
+          {bloqueCompartir}
           <ErrorBox>{error}</ErrorBox>
           <button className="btn primary big block" disabled={ocupado} onClick={guardar}>
-            {estado === 'guardando' ? <><Spinner /> Guardando…</> : 'Guardar cambios'}
+            {estado === 'guardando' ? <><Spinner /> Guardando…</> : compartirCon.length ? 'Guardar y compartir' : 'Guardar cambios'}
           </button>
           <div className="dos-btn">
             <button className="btn" disabled={ocupado} onClick={aFrecuentes}><Icon name="estrella" size={20} /> Guardar en frecuentes</button>
@@ -561,22 +580,7 @@ export default function MealForm({ fecha, onClose, modo = 'foto', inicial: inici
             <input type="checkbox" checked={guardarFav} onChange={(e) => setGuardarFav(e.target.checked)} />
             <span>Guardar en frecuentes{foto ? ' (con su foto)' : ''}</span>
           </label>
-          {soloAmigos.length > 0 && !inicial?.compartida && (
-            <div className="stack compartir" style={{ gap: 6 }}>
-              <span className="compartir-titulo"><Icon name="compartir" size={18} /> ¿Alguien comió lo mismo? Compártalo</span>
-              <div className="chips compact">
-                {soloAmigos.map((a) => {
-                  const on = compartirCon.includes(a.user_id);
-                  return (
-                    <button type="button" key={a.user_id} className={`chip${on ? ' on' : ''}`} aria-pressed={on}
-                      onClick={() => setCompartirCon((p) => (on ? p.filter((x) => x !== a.user_id) : [...p, a.user_id]))}>
-                      {a.nombre.split(' ')[0]}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          {bloqueCompartir}
           {editar && <button className="btn peligro block" disabled={ocupado} onClick={eliminar}>Eliminar comida</button>}
         </div>
         {inputs}

@@ -282,3 +282,8 @@ textarea.txt { min-height: 110px; border-radius: 20px; }
 [data-tema='amarillo'] .op .chev { color: var(--linea); }
 /* Hojas: con el teclado abierto, la hoja cabe en el espacio que queda. */
 .backdrop .sheet { max-height: calc(100% - 28px - env(safe-area-inset-top)); }
+/* Campana con color del diseño, para que se distinga en el encabezado. */
+[data-tema] .saludo .icon-btn.round.bell { background: var(--naranjo); border-color: var(--naranjo); color: #fff; }
+[data-tema='amarillo'] .saludo .icon-btn.round.bell { background: var(--linea); border-color: var(--linea); color: #0d0d0d; }
+[data-tema] .saludo .bell-dot { background: #fff; box-shadow: 0 0 0 2px var(--naranjo); }
+[data-tema='amarillo'] .saludo .bell-dot { background: #0d0d0d; box-shadow: 0 0 0 2px var(--linea); }
