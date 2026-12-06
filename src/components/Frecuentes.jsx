@@ -9,6 +9,7 @@ import { MOMENTOS, aHHMM, momentoPorHora, sumarUso, usosDe } from '../lib/prefer
 import { useFotos } from '../lib/useFotos.js';
 import { ilustracion } from '../lib/ilustraciones.js';
 import { ErrorBox, Icon, Modal, useToast } from './ui.jsx';
+import { vibrar } from '../lib/tacto.js';
 
 const labelDe = (id) => TIPOS_COMIDA.find((t) => t.id === id)?.label ?? id;
 const r1 = (x) => Math.round(x * 10) / 10;
@@ -66,6 +67,7 @@ export default function Frecuentes({ fecha, onClose, abrir, tipoInicial }) {
       kcal: f.kcal, protein_g: f.protein_g, carbs_g: f.carbs_g, fat_g: f.fat_g, items: f.items, source: 'favorita',
     }).select('id').single();
     if (e) return setError(e.message);
+    vibrar('ok');
     await sumarUso(f, 1);
     setHechos((p) => new Set(p).add(f.id));
     toast(`${f.name} en ${labelDe(destino).toLowerCase()}: ${fmt(f.kcal)} kcal`, 'ok', async () => {
@@ -253,6 +255,7 @@ export function Porcion({ alimento: a, fecha, tipo: tipoInicial, onClose, onAgre
     }
     setOcupado(false);
     if (e) return setError(e.message);
+    vibrar('ok');
     toast(`${a.nombre} en ${labelDe(tipo).toLowerCase()}: ${fmt(kcal)} kcal`, 'ok', async () => {
       await supabase.from('meals').delete().eq('id', data.id);
       reload();

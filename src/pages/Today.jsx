@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import SugerenciaAhora from '../components/SugerenciaAhora.jsx';
+import { vibrar } from '../lib/tacto.js';
 import { supabase } from '../lib/supabase.js';
 import { EJERCICIOS, estadosDe, FACTOR_EJERCICIO, TIPOS_COMIDA, estadoDia, gastoDelDia, racha } from '../lib/calc.js';
 import { DIAS_CORTOS, addDays, formatLargo, fromISO, startOfWeek, todayISO } from '../lib/dates.js';
@@ -112,6 +114,7 @@ export default function Today({ fecha, setFecha, abrir, irAProgreso, irAAjustes 
   }
 
   async function cerrar(si) {
+    if (si) vibrar('ok');
     await alternarCierre(fecha, si);
     if (!si) return;
     const est = estadoDe(fecha, consumo.kcal);
@@ -190,6 +193,10 @@ export default function Today({ fecha, setFecha, abrir, irAProgreso, irAAjustes 
           </div>
         </section>
 
+        {fecha === hoy && (
+          <SugerenciaAhora fecha={fecha} comidasHoy={meals} restante={restante}
+            faltaProteina={Math.round(metas.proteina - consumo.protein_g)} abrir={abrir} />
+        )}
         {fecha === hoy && <AvisoPrueba irAAjustes={irAAjustes} />}
         {fecha === hoy && <AmigosAviso abrir={abrir} />}
         <ComidasRecibidas abrir={abrir} />

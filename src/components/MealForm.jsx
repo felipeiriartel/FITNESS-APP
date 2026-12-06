@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { vibrar } from '../lib/tacto.js';
 import { createPortal } from 'react-dom';
 import { supabase, mensajeError } from '../lib/supabase.js';
 import { comprimirImagen } from '../lib/image.js';
@@ -271,6 +272,7 @@ export default function MealForm({ fecha, onClose, modo = 'foto', inicial: inici
       } else {
         const { data, error: e1 } = await supabase.from('meals').insert(fila).select('id');
         if (e1) throw e1;
+        vibrar('ok');
         nueva = data?.[0]?.id ?? null;
       }
       let compartida = '';

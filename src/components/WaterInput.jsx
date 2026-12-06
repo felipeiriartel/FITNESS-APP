@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { vibrar } from '../lib/tacto.js';
 import { supabase } from '../lib/supabase.js';
 import { fmt } from '../lib/format.js';
 import { useData } from '../data.jsx';
@@ -28,6 +29,7 @@ export default function WaterInput({ fecha, children }) {
     const { data, error } = await supabase.from('water_logs').insert({ user_id: userId, log_date: fecha, ml: valor }).select('id').single();
     setOcupado(false);
     if (error) return toast(error.message, 'error');
+    vibrar('ok');
     toast(`Se sumaron ${etiqueta(valor)} de agua`, 'ok', async () => {
       await supabase.from('water_logs').delete().eq('id', data.id);
       reload();

@@ -1,0 +1,143 @@
+/* =====================================================================
+   Comidia · Vida: movimiento con propósito, sensación de app y el
+   «Amarillo y negro» con más carácter. Se carga al final.
+   Todo el movimiento se apaga con «reducir movimiento».
+   ===================================================================== */
+
+/* ---------------- Selector de diseño: filas a lo ancho, nada se sale ---------------- */
+.elegir-diseno { overflow-x: hidden; }
+.elegir-opciones { grid-template-columns: minmax(0, 1fr); flex: 0 1 auto; }
+.elegir-op {
+  flex-direction: row; align-items: center; gap: 14px; padding: 10px 14px 10px 10px; min-width: 0;
+  animation: subir 0.5s var(--ease-out) both; animation-delay: calc(120ms + var(--n, 0) * 70ms);
+  transition: border-color 0.25s, background-color 0.35s, color 0.35s, transform var(--t-rapido) var(--ease-out);
+}
+.elegir-op .muestra { flex: none; width: 112px; aspect-ratio: 3 / 3.7; overflow: hidden; padding: 8px; }
+.elegir-op .elegir-txt { flex: 1; min-width: 0; padding: 0; }
+.elegir-op .elegir-txt b { font-size: 1.15rem; }
+.elegir-op .elegir-check { position: static; flex: none; }
+.muestra .m-resumen b { font-size: 1.55rem; }
+.muestra .m-pill { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.elegir-cab { animation: subir 0.5s var(--ease-out) both; }
+.elegir-diseno > .btn { margin-top: auto; }
+/* En Ajustes: dos columnas que nunca empujan el ancho */
+.elegir-opciones.compacto { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.compacto .elegir-op { flex-direction: column; align-items: stretch; padding: 10px; animation: none; }
+.compacto .elegir-op .muestra { width: auto; aspect-ratio: 3 / 2.6; }
+.compacto .elegir-op .elegir-check { position: absolute; top: 16px; right: 16px; }
+.compacto .muestra .m-pill { display: none; }
+/* Al previsualizar, la pantalla cambia de diseño con un fundido corto */
+html[data-tema] body { transition: background-color 0.35s, color 0.35s; }
+
+/* ---------------- Entrada de la pantalla: los bloques suben en cascada ---------------- */
+@keyframes subir { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.page > .stack > *, .page > .stack > .stack > * { animation: subir 0.46s var(--ease-out) both; }
+.page > .stack > .stack > :nth-child(2) { animation-delay: 50ms; }
+.page > .stack > .stack > :nth-child(3) { animation-delay: 100ms; }
+.page > .stack > .stack > :nth-child(4) { animation-delay: 140ms; }
+.page > .stack > .stack > :nth-child(5) { animation-delay: 180ms; }
+.page > .stack > .stack > :nth-child(6) { animation-delay: 210ms; }
+.page > .stack > .stack > :nth-child(n + 7) { animation-delay: 240ms; }
+
+/* Las barras se llenan al abrir (desde cero hasta su valor) */
+@keyframes crecer { from { transform: scaleX(0); } }
+.resumen .barra i, .macro .barra i, .fila.agua .barra i { animation: crecer 0.9s var(--ease-out) 0.2s both; }
+
+/* ---------------- Toques: todo lo que se presiona responde ---------------- */
+.plato, .sug-fila, .frec-fila, .link-fila, .hueco, .cierre .btn, .op, .chip, .mas-redondo {
+  transition: transform var(--t-rapido) var(--ease-out), background-color 0.2s, color 0.2s;
+}
+.plato:active, .link-fila:active, .hueco:active, .op:active { transform: scale(0.98); }
+.chip:active, .mas-redondo:active { transform: scale(0.9); }
+.mas-redondo.hecho { animation: golpe 0.4s var(--ease-out); }
+/* El + se convierte en × cuando el menú está abierto */
+.fab svg { transition: transform 0.35s var(--ease-out); }
+.fab[aria-expanded='true'] svg { transform: rotate(135deg); }
+/* La pestaña activa da un pequeño salto al elegirla */
+@keyframes salto { 0% { transform: translateY(0); } 40% { transform: translateY(-4px); } 100% { transform: none; } }
+.tab.on .tab-ico { animation: salto 0.35s var(--ease-out); }
+
+/* ---------------- Sugerencia según la hora ---------------- */
+.sugerencia { background: var(--s1); border-radius: var(--r-card, 26px); padding: 14px 16px 10px; }
+.sug-h { display: flex; align-items: center; gap: 10px; }
+.sug-h > svg { color: var(--accion); flex: none; }
+[data-tema='pasteleria'] .sug-h > svg { color: #b4531a; }
+.sug-h .t { display: flex; flex-direction: column; }
+.sug-h b { font-weight: 800; font-size: 1.05rem; }
+.sug-h small { color: var(--muted); font-size: 0.86rem; }
+.sug-lista { margin-top: 6px; }
+.sug-fila { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); animation: subir 0.4s var(--ease-out) both; animation-delay: calc(160ms + var(--n, 0) * 60ms); }
+.sug-fila:last-child { border-bottom: 0; }
+.sug-fila .t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sug-fila .t b { font-weight: 700; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sug-fila .t small { color: var(--muted); font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sug-fila .k { display: flex; flex-direction: column; align-items: flex-end; }
+.sug-fila .k b { font-weight: 800; }
+.sug-fila .k small { color: var(--muted); font-size: 0.76rem; }
+.sug-mas { display: flex; align-items: center; gap: 4px; margin: 4px 0 0; padding: 8px 0; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; font-size: 0.9rem; cursor: pointer; }
+
+/* =====================================================================
+   Amarillo y negro con carácter: letra en negrita (como Zara), sello de lo
+   comido, profundidad en los bloques y el amarillo como luz.
+   ===================================================================== */
+[data-tema='amarillo'] {
+  --font-display: 'Helvetica Neue', 'Archivo', Helvetica, Arial, sans-serif;
+  --font-body: 'Helvetica Neue', 'Archivo', Helvetica, Arial, sans-serif;
+  --peso-titulo: 800;
+  --peso-texto: 500;
+  --peso-cifra: 900;
+}
+[data-tema='amarillo'] .grande b { letter-spacing: -0.06em; }
+[data-tema='amarillo'] .grande > span { font-weight: 800; }
+/* El sello: lo comido, estampado en negro sobre el amarillo */
+[data-tema='amarillo'] .mancha {
+  display: block; background: #0d0d0d; color: #ffd400; border-radius: 14px; transform: rotate(-7deg);
+  box-shadow: 0 6px 0 rgb(0 0 0 / 0.18); animation: estampa-a 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) 0.35s both;
+}
+[data-tema='amarillo'] .mancha small { color: rgb(255 212 0 / 0.75); }
+@keyframes estampa-a {
+  0% { transform: rotate(-7deg) scale(1.6); opacity: 0; }
+  60% { transform: rotate(-7deg) scale(0.92); opacity: 1; }
+  100% { transform: rotate(-7deg) scale(1); }
+}
+/* El bloque amarillo: un brillo que lo cruza una vez al abrir */
+[data-tema='amarillo'] .resumen { box-shadow: 0 18px 40px -18px rgb(255 212 0 / 0.45); }
+[data-tema='amarillo'] .resumen::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.45) 50%, transparent 65%);
+  transform: translateX(-120%); animation: brillo 1.4s var(--ease-out) 0.5s both;
+}
+@keyframes brillo { to { transform: translateX(120%); } }
+[data-tema='amarillo'] .resumen .macro { background: rgb(13 13 13 / 0.07); box-shadow: inset 0 0 0 1.5px rgb(13 13 13 / 0.12); }
+/* Bloques oscuros con relieve: luz arriba, sombra abajo */
+[data-tema='amarillo'] .sec, [data-tema='amarillo'] .fila, [data-tema='amarillo'] .sugerencia,
+[data-tema='amarillo'] .cierre, [data-tema='amarillo'] .card {
+  background: linear-gradient(180deg, #1c1c1c, #141414);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 10px 24px -16px rgb(0 0 0 / 0.9);
+}
+/* Títulos con su raya amarilla */
+[data-tema='amarillo'] .sec-h h2::after, [data-tema='amarillo'] .page-head h1::after {
+  content: ''; display: block; width: 26px; height: 4px; border-radius: 2px; background: #ffd400; margin-top: 7px;
+  transform-origin: left; animation: crecer 0.6s var(--ease-out) 0.3s both;
+}
+[data-tema='amarillo'] .sec-h > b { color: #ffd400; }
+/* Las cifras de cada plato en amarillo; la proteína, a su lado, en gris */
+[data-tema='amarillo'] .plato .k b, [data-tema='amarillo'] .sug-fila .k b, [data-tema='amarillo'] .frec-fila .k b { color: #ffd400; }
+/* El + que brilla */
+[data-tema='amarillo'] .fab { box-shadow: 0 10px 28px -6px rgb(255 212 0 / 0.55), inset 0 -3px 0 rgb(0 0 0 / 0.15); }
+[data-tema='amarillo'] .mas-redondo { box-shadow: 0 4px 14px -6px rgb(255 212 0 / 0.6); }
+/* Botón principal con presión */
+[data-tema='amarillo'] .btn.primary { box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.18); }
+[data-tema='amarillo'] .btn.primary:active { transform: translateY(1px) scale(0.99); box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.18); }
+/* La racha arde un instante al abrir */
+@keyframes arder { 0%, 100% { transform: none; } 30% { transform: scale(1.25) rotate(-8deg); } 60% { transform: scale(0.95) rotate(4deg); } }
+.resumen .racha svg { animation: arder 0.7s var(--ease-out) 0.6s both; transform-origin: 50% 80%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .elegir-op, .elegir-cab, .page > .stack > *, .page > .stack > .stack > *, .sug-fila,
+  .resumen .barra i, .macro .barra i, .fila.agua .barra i, .mas-redondo.hecho, .tab.on .tab-ico,
+  [data-tema='amarillo'] .mancha, [data-tema='amarillo'] .resumen::after, .resumen .racha svg,
+  [data-tema='amarillo'] .sec-h h2::after, [data-tema='amarillo'] .page-head h1::after { animation: none !important; }
+  [data-tema='amarillo'] .resumen::after { display: none; }
+  .fab svg, html[data-tema] body { transition: none !important; }
+}

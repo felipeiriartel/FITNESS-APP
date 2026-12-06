@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useData } from '../data.jsx';
-import { MOMENTOS, aHHMM, aMin, guardarHorarios, guardarTema, horarios } from '../lib/preferencias.js';
+import { MOMENTOS, aHHMM, aMin, aplicarTema, guardarHorarios, guardarTema, horarios } from '../lib/preferencias.js';
+import { vibrar } from '../lib/tacto.js';
 import { TIPOS_COMIDA } from '../lib/calc.js';
 import { Icon, Logo, useToast } from './ui.jsx';
 
@@ -13,7 +14,7 @@ const OPCIONES = [
 function Muestra({ id }) {
   return (
     <div className="muestra" data-tema={id} aria-hidden="true">
-      <div className="m-resumen"><span className="m-pill">Dentro de la meta</span><b>580</b><small>kcal le quedan</small><i /></div>
+      <div className="m-resumen"><span className="m-pill">En meta</span><b>580</b><small>kcal le quedan</small><i /></div>
       <div className="m-carta"><span /><span /><span /></div>
       <div className="m-duo"><span /><span /></div>
     </div>
@@ -25,6 +26,13 @@ export function ElegirDiseno({ actual, onElegido }) {
   const { userId } = useData();
   const [sel, setSel] = useState(actual ?? 'pasteleria');
   const [ocupado, setOcupado] = useState(false);
+  // Al elegir, toda la pantalla se pinta con ese diseño: se ve antes de confirmar.
+  const elegir = (id) => {
+    if (id === sel) return;
+    vibrar('toque');
+    setSel(id);
+    aplicarTema(id);
+  };
   async function confirmar() {
     setOcupado(true);
     await guardarTema(userId, sel);
@@ -38,9 +46,9 @@ export function ElegirDiseno({ actual, onElegido }) {
         <p>Elija cómo quiere verla. Puede cambiarlo cuando quiera en Ajustes.</p>
       </div>
       <div className="elegir-opciones" role="radiogroup" aria-label="Diseño">
-        {OPCIONES.map((o) => (
+        {OPCIONES.map((o, i) => (
           <button key={o.id} role="radio" aria-checked={sel === o.id} className={`elegir-op${sel === o.id ? ' on' : ''}`}
-            onClick={() => setSel(o.id)}>
+            style={{ '--n': i }} onClick={() => elegir(o.id)}>
             <Muestra id={o.id} />
             <span className="elegir-txt">
               <b>{o.titulo}</b>

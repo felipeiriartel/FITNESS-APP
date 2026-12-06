@@ -5,6 +5,7 @@ import { todayISO } from './lib/dates.js';
 // Antes de iniciar sesión se usa el último diseño elegido en este teléfono.
 aplicarTema(temaLocal());
 import { DataProvider, useData } from './data.jsx';
+import { vibrar } from './lib/tacto.js';
 import Auth, { NuevaClave } from './pages/Auth.jsx';
 import Today from './pages/Today.jsx';
 import CalendarPage from './pages/CalendarPage.jsx';
@@ -176,6 +177,7 @@ function Shell({ email }) {
   if (!tema) return <ElegirDiseno actual={null} onElegido={setTema} />;
 
   const irA = (id) => {
+    if (id !== tab) vibrar('toque');
     if (id !== tab) setDesde(tab);
     setTab(id);
     window.scrollTo({ top: 0 });
@@ -210,7 +212,7 @@ function Shell({ email }) {
           <span className={`tab-indicador${posTab < 0 ? ' oculto' : ''}`} style={{ '--i': Math.max(posTab, 0) }} aria-hidden="true" />
           {TABS.slice(0, 2).map((t) => <Tab key={t.id} t={t} on={tab === t.id} onClick={() => irA(t.id)} pos={posRanking} />)}
           <div className="fab-wrap">
-            <button className="fab" aria-label="Registrar" aria-expanded={a === 'menu'} onClick={() => abrir('menu')}>
+            <button className="fab" aria-label="Registrar" aria-expanded={a === 'menu'} onClick={() => { vibrar('toque'); abrir('menu'); }}>
               <Icon name="mas" stroke={3} />
             </button>
           </div>
