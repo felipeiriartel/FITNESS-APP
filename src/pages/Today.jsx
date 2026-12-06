@@ -37,7 +37,7 @@ function usePop(clave, grupo) {
 }
 
 export default function Today({ fecha, setFecha, abrir, irAProgreso, irAAjustes }) {
-  const { metas, metaDia, estadoDe, ctx, exercises, water, weights, reload, profile, cerrados, alternarCierre } = useData();
+  const { metas, metaDia, estadoDe, ctx, exercises, water, weights, reload, profile, cerrados, alternarCierre, asegurarDesde, desde } = useData();
   const toast = useToast();
   const [meals, setMeals] = useState([]);
   const hoy = todayISO();
@@ -52,6 +52,10 @@ export default function Today({ fecha, setFecha, abrir, irAProgreso, irAAjustes 
   useEffect(() => {
     cargar();
   }, [cargar, ctx]);
+  // Días más antiguos que los cargados al abrir: se piden al ir a verlos (con una semana de margen).
+  useEffect(() => {
+    asegurarDesde(addDays(fecha, -7));
+  }, [fecha, asegurarDesde]);
 
   // La última comida agregada «golpea» su cifra.
   const ids = useRef({ fecha, set: null });
@@ -79,6 +83,11 @@ export default function Today({ fecha, setFecha, abrir, irAProgreso, irAAjustes 
   const pesoDia = weights.find((w) => w.log_date === fecha);
   const pesoInicial = weights[0];
   const r = racha(ctx.intakeByDate, hoy);
+  // Una racha que llega al borde de lo cargado sigue más atrás: se piden 90 días más.
+  const rachaAlBorde = desde && r.actual > 0 && addDays(hoy, -r.actual) <= desde;
+  useEffect(() => {
+    if (rachaAlBorde) asegurarDesde(addDays(desde, -90));
+  }, [rachaAlBorde, desde, asegurarDesde]);
   const esLunes = new Date().getDay() === 1;
   const cerrado = cerrados.has(fecha);
   const pctKcal = metaHoy > 0 ? Math.min(100, (consumo.kcal / metaHoy) * 100) : 0;

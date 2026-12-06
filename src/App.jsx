@@ -70,7 +70,7 @@ export default function App() {
     contenido = <NuevaClave onDone={() => setRecuperando(false)} />;
   } else {
     contenido = (
-      <DataProvider userId={session.user.id}>
+      <DataProvider key={session.user.id} userId={session.user.id}>
         <SocialProvider>
           <Shell email={session.user.email} />
         </SocialProvider>
@@ -99,7 +99,7 @@ const TABS = [
 ];
 
 function Shell({ email }) {
-  const { loading, error, profile, weights, metas } = useData();
+  const { loading, error, profile, weights, metas, sinConexion } = useData();
   const { sus, solicitudes, cargarRecibidas, sincronizar } = useSocial();
   const toast = useToast();
   const [tab, setTab] = useState('hoy');
@@ -194,6 +194,7 @@ function Shell({ email }) {
 
   return (
     <>
+      {sinConexion && <div className="aviso-offline" role="status">Sin conexión · mostrando lo último guardado en este teléfono</div>}
       <main className="app">
         <div className="page" key={tab}>
           {tab === 'hoy' && <Today fecha={fecha} setFecha={setFecha} abrir={abrir} irAProgreso={() => irA('progreso')} irAAjustes={() => irA('ajustes')} />}

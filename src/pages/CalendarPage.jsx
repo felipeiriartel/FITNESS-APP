@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSwipe } from '../lib/useSwipe.js';
 import { estadosDe, estadoDia } from '../lib/calc.js';
 import { MESES, fromISO, toISO, todayISO } from '../lib/dates.js';
@@ -11,7 +11,7 @@ const CLASE = { ok: 'ok', leve: 'leve', exceso: 'exceso', bajo: 'bajo', sin: '' 
 
 /** Mes, como en el rediseño: la cuadrícula sin marco, el detalle del día elegido y el resumen. */
 export default function CalendarPage({ abrirDia }) {
-  const { ctx, metas, metaDia, estadoDe } = useData();
+  const { ctx, metas, metaDia, estadoDe, asegurarDesde } = useData();
   const hoy = todayISO();
   const [mes, setMes] = useState(() => {
     const d = fromISO(hoy);
@@ -22,6 +22,11 @@ export default function CalendarPage({ abrirDia }) {
     const previos = [...ctx.intakeByDate.keys()].filter((k) => k < hoy && k.slice(0, 7) === hoy.slice(0, 7)).sort();
     return previos.at(-1) ?? hoy;
   });
+
+  // Los meses anteriores a lo cargado al abrir se piden al llegar a ellos (con la semana previa para la cuadrícula).
+  useEffect(() => {
+    asegurarDesde(toISO(new Date(mes.y, mes.m, -6, 12)));
+  }, [mes, asegurarDesde]);
 
   const primero = new Date(mes.y, mes.m, 1, 12);
   const offset = (primero.getDay() + 6) % 7;

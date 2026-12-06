@@ -287,3 +287,16 @@ textarea.txt { min-height: 110px; border-radius: 20px; }
 [data-tema='amarillo'] .saludo .icon-btn.round.bell { background: var(--linea); border-color: var(--linea); color: #0d0d0d; }
 [data-tema] .saludo .bell-dot { background: #fff; box-shadow: 0 0 0 2px var(--naranjo); }
 [data-tema='amarillo'] .saludo .bell-dot { background: #0d0d0d; box-shadow: 0 0 0 2px var(--linea); }
+
+/* Aviso sin conexión (los datos vienen de la copia del teléfono) */
+.aviso-offline {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  padding: calc(env(safe-area-inset-top) + 6px) 16px 6px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: center;
+}
