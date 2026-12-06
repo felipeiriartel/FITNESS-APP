@@ -155,11 +155,12 @@ function mensajeComida(momento: string, d: Awaited<ReturnType<typeof datosDelDia
   const quedan = meta ? Math.round(meta - d.kcal) : null;
   const articulo = momento === "once" ? "la" : "el";
   const nombre = NOMBRE[momento];
+  const anote = momento === "once" ? "Anótela" : "Anótelo";
   return {
     title: `🍽️ ¿Ya registró ${articulo} ${nombre}?`,
     body: quedan != null && quedan > 0
-      ? `Anótelo con una foto o desde frecuentes. Hoy le quedan ${fmt(quedan)} kcal.`
-      : "Anótelo con una foto o desde frecuentes para que su día quede completo.",
+      ? `${anote} con una foto o desde frecuentes. Hoy le quedan ${fmt(quedan)} kcal.`
+      : `${anote} con una foto o desde frecuentes para que su día quede completo.`,
     tag: `comida-${momento}`,
   };
 }
