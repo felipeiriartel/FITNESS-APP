@@ -6,7 +6,7 @@ import { TIPOS_COMIDA } from '../lib/calc.js';
 import { Icon, Logo, useToast } from './ui.jsx';
 
 const OPCIONES = [
-  { id: 'pasteleria', titulo: 'Pastelería', texto: 'Claro y cálido: bloques de color, esquinas redondas y letra grotesca en negrita.' },
+  { id: 'pasteleria', titulo: 'Colorido', texto: 'Claro y cálido: bloques de color, esquinas redondas y letra en negrita.' },
   { id: 'amarillo', titulo: 'Amarillo y negro', texto: 'Oscuro y sobrio: un solo color de acción y una letra más formal.' },
 ];
 
