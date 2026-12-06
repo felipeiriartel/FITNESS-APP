@@ -300,3 +300,40 @@ textarea.txt { min-height: 110px; border-radius: 20px; }
   font-weight: 700;
   text-align: center;
 }
+
+/* Código de barras: visor oscuro con barrido del color de acción, como en el rediseño */
+.escaner {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  max-height: 46vh;
+  border-radius: 24px;
+  background: #141414;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.escaner video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.escaner .barrido {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  height: 2px;
+  background: var(--naranjo);
+  box-shadow: 0 0 12px var(--naranjo);
+  animation: barrido 1.8s ease-in-out infinite;
+}
+[data-tema='amarillo'] .escaner .barrido { background: var(--accion); box-shadow: 0 0 12px var(--accion); }
+.escaner p {
+  position: absolute;
+  bottom: 10px;
+  margin: 0;
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
+}
+@keyframes barrido { 0%, 100% { top: 22%; } 50% { top: 70%; } }
+@media (prefers-reduced-motion: reduce) { .escaner .barrido { animation: none; top: 46%; } }
+.codigo form.row { gap: 8px; align-items: stretch; }
+.codigo .buscador { margin: 0; }
+.porcion .por-img { width: 88px; height: 88px; object-fit: contain; background: #fff; border-radius: 16px; align-self: center; }

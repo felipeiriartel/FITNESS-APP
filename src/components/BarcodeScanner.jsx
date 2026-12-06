@@ -1,93 +1,120 @@
 import { useEffect, useRef, useState } from 'react';
-import { supabase } from '../lib/supabase.js';
-import { TIPOS_COMIDA } from '../lib/calc.js';
-import { buscarProducto, tieneNutricion } from '../lib/openfoodfacts.js';
-import { fmt } from '../lib/format.js';
-import { useData } from '../data.jsx';
-import { tipoPorHora } from './MealForm.jsx';
-import { ErrorBox, Icon, Modal, Spinner, useToast } from './ui.jsx';
+import { buscarPorCodigo } from '../lib/openfoodfacts.js';
+import { momentoPorHora } from '../lib/preferencias.js';
+import { Porcion } from './Frecuentes.jsx';
+import { ErrorBox, Icon, Modal, Spinner } from './ui.jsx';
 
-const r1 = (n) => Math.round(n * 10) / 10;
+const FORMATOS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'];
+
+/** Lector nativo del teléfono (Chrome en Android, Safari reciente). Si no existe, se usa ZXing. */
+async function lectorNativo() {
+  if (!('BarcodeDetector' in window)) return null;
+  try {
+    const soportados = await window.BarcodeDetector.getSupportedFormats();
+    const formats = FORMATOS.filter((f) => soportados.includes(f));
+    return formats.length ? new window.BarcodeDetector({ formats }) : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
- * Escanea el código de barras con la cámara (o desde una foto, o escrito a mano),
- * busca el producto en Open Food Facts y registra la porción consumida.
+ * Código de barras, como en el rediseño: visor con barrido, o los números a mano.
+ * Busca el producto en Open Food Facts (o en la copia del teléfono si ya se escaneó)
+ * y abre la hoja de porción con medidas caseras (la de la etiqueta, porción y envase).
  */
 export default function BarcodeScanner({ fecha, onClose, abrir }) {
-  const { userId, reload } = useData();
-  const toast = useToast();
   const videoRef = useRef(null);
-  const controlsRef = useRef(null);
   const fotoRef = useRef(null);
-  const [fase, setFase] = useState('camara'); // camara | buscando | producto | noEncontrado
+  const detener = useRef(() => {});
+  const [fase, setFase] = useState('camara'); // camara | buscando | noEncontrado | porcion
   const [camaraError, setCamaraError] = useState(null);
-  const [codigoManual, setCodigoManual] = useState('');
-  const [producto, setProducto] = useState(null);
-  const [gramos, setGramos] = useState('100');
-  const [tipo, setTipo] = useState(tipoPorHora());
-  const [guardarFav, setGuardarFav] = useState(false);
+  const [codigo, setCodigo] = useState('');
+  const [alimento, setAlimento] = useState(null);
+  const [noEncontrado, setNoEncontrado] = useState(null);
   const [error, setError] = useState(null);
-  const [ocupado, setOcupado] = useState(false);
 
-  const detenerCamara = () => {
-    controlsRef.current?.stop();
-    controlsRef.current = null;
-  };
-
-  // Enciende la cámara mientras se está en la fase de escaneo.
+  // Cámara encendida solo mientras se escanea.
   useEffect(() => {
     if (fase !== 'camara') return undefined;
     let cancelado = false;
+    let leido = false;
+    const alLeer = (texto) => {
+      if (leido || cancelado) return;
+      leido = true;
+      navigator.vibrate?.(60);
+      consultar(texto);
+    };
     (async () => {
       try {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error('sin-camara');
-        const { BrowserMultiFormatReader } = await import('@zxing/browser');
+        const nativo = await lectorNativo();
         if (cancelado) return;
-        const lector = new BrowserMultiFormatReader();
-        const controls = await lector.decodeFromConstraints(
-          { video: { facingMode: { ideal: 'environment' } } },
-          videoRef.current,
-          (resultado, _err, ctrl) => {
-            if (resultado) {
-              ctrl.stop();
-              navigator.vibrate?.(60);
-              consultar(resultado.getText());
-            }
-          },
-        );
-        if (cancelado) controls.stop();
-        else controlsRef.current = controls;
+        if (nativo) {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false,
+          });
+          if (cancelado) { stream.getTracks().forEach((t) => t.stop()); return; }
+          const v = videoRef.current;
+          v.srcObject = stream;
+          await v.play().catch(() => {});
+          let timer = null;
+          const ciclo = async () => {
+            if (cancelado || leido) return;
+            try {
+              if (v.readyState >= 2) {
+                const r = await nativo.detect(v);
+                if (r[0]?.rawValue) return alLeer(r[0].rawValue);
+              }
+            } catch { /* cuadro sin código */ }
+            timer = setTimeout(ciclo, 120);
+          };
+          ciclo();
+          detener.current = () => {
+            clearTimeout(timer);
+            stream.getTracks().forEach((t) => t.stop());
+          };
+        } else {
+          const { BrowserMultiFormatReader } = await import('@zxing/browser');
+          if (cancelado) return;
+          const controls = await new BrowserMultiFormatReader().decodeFromConstraints(
+            { video: { facingMode: { ideal: 'environment' } } },
+            videoRef.current,
+            (resultado) => { if (resultado) alLeer(resultado.getText()); },
+          );
+          if (cancelado) controls.stop();
+          else detener.current = () => controls.stop();
+        }
       } catch (e) {
         if (!cancelado) {
-          setCamaraError(
-            e?.name === 'NotAllowedError'
-              ? 'No hay permiso para usar la cámara. Puede permitirlo en la configuración del navegador, o escribir el código.'
-              : 'No se pudo abrir la cámara. Puede fotografiar el código o escribirlo.',
-          );
+          setCamaraError(e?.name === 'NotAllowedError'
+            ? 'No hay permiso para usar la cámara. Puede permitirlo en los ajustes del navegador, o escribir los números.'
+            : 'No se pudo abrir la cámara. Puede fotografiar el código o escribir los números.');
         }
       }
     })();
     return () => {
       cancelado = true;
-      detenerCamara();
+      detener.current();
+      detener.current = () => {};
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fase]);
 
-  async function consultar(codigo) {
-    detenerCamara();
+  async function consultar(cod) {
+    detener.current();
     setError(null);
+    setCodigo(String(cod).replace(/\D/g, ''));
     setFase('buscando');
     try {
-      const p = await buscarProducto(codigo);
-      if (!p || !tieneNutricion(p)) {
-        setProducto(p ? { ...p, sinNutricion: true } : { codigo: String(codigo).replace(/\D/g, '') });
+      const r = await buscarPorCodigo(cod);
+      if (r?.alimento) {
+        setAlimento(r.alimento);
+        setFase('porcion');
+      } else {
+        setNoEncontrado(r?.sinNutricion ? { nombre: r.nombre } : { codigo: String(cod).replace(/\D/g, '') });
         setFase('noEncontrado');
-        return;
       }
-      setProducto(p);
-      setGramos(String(p.porcionGramos ? Math.round(p.porcionGramos) : 100));
-      setFase('producto');
     } catch (e) {
       setError(e.message);
       setFase('camara');
@@ -99,162 +126,83 @@ export default function BarcodeScanner({ fecha, onClose, abrir }) {
     e.target.value = '';
     if (!file) return;
     setError(null);
-    const url = URL.createObjectURL(file);
     try {
-      const { BrowserMultiFormatReader } = await import('@zxing/browser');
-      const resultado = await new BrowserMultiFormatReader().decodeFromImageUrl(url);
-      consultar(resultado.getText());
+      const nativo = await lectorNativo();
+      if (nativo) {
+        const r = await nativo.detect(await createImageBitmap(file));
+        if (r[0]?.rawValue) return consultar(r[0].rawValue);
+      }
+      const url = URL.createObjectURL(file);
+      try {
+        const { BrowserMultiFormatReader } = await import('@zxing/browser');
+        const resultado = await new BrowserMultiFormatReader().decodeFromImageUrl(url);
+        consultar(resultado.getText());
+      } finally {
+        URL.revokeObjectURL(url);
+      }
     } catch {
-      setError('No se pudo leer el código en la foto. Intente más cerca, con buena luz, o escríbalo.');
-    } finally {
-      URL.revokeObjectURL(url);
+      setError('No se pudo leer el código en la foto. Intente más cerca y con buena luz, o escriba los números.');
     }
   }
 
-  const g = Math.max(0, parseFloat(String(gramos).replace(',', '.')) || 0);
-  const calc = producto?.por100
-    ? {
-      kcal: Math.round(((producto.por100.kcal ?? 0) * g) / 100),
-      p: r1(((producto.por100.proteina ?? 0) * g) / 100),
-      c: r1(((producto.por100.carbohidratos ?? 0) * g) / 100),
-      gr: r1(((producto.por100.grasas ?? 0) * g) / 100),
-    }
-    : null;
+  const otraVez = () => {
+    setAlimento(null);
+    setNoEncontrado(null);
+    setCamaraError(null);
+    setFase('camara');
+  };
 
-  async function registrar() {
-    if (!g) return setError('Indique cuántos gramos o ml consumió.');
-    setOcupado(true);
-    setError(null);
-    const nombre = producto.marca ? `${producto.nombre} (${producto.marca})` : producto.nombre;
-    const item = {
-      nombre, cantidad: `${fmt(g)} g/ml`, gramos: g, kcal: calc.kcal,
-      proteina_g: calc.p, carbohidratos_g: calc.c, grasas_g: calc.gr, codigo_barras: producto.codigo,
-    };
-    const fila = {
-      user_id: userId, log_date: fecha, meal_type: tipo, description: `${nombre}, ${fmt(g)} g`,
-      kcal: calc.kcal, protein_g: calc.p, carbs_g: calc.c, fat_g: calc.gr, items: [item], source: 'manual',
-    };
-    const { error: e1 } = await supabase.from('meals').insert(fila);
-    if (!e1 && guardarFav) {
-      await supabase.from('favorite_meals').insert({
-        user_id: userId, name: fila.description, meal_type: tipo, kcal: fila.kcal,
-        protein_g: fila.protein_g, carbs_g: fila.carbs_g, fat_g: fila.fat_g, items: [item],
-      });
-    }
-    setOcupado(false);
-    if (e1) return setError(e1.message);
-    toast(`${producto.nombre}: ${calc.kcal} kcal registradas`);
-    await reload();
-    onClose();
+  if (fase === 'porcion' && alimento) {
+    return <Porcion alimento={alimento} fecha={fecha} tipo={momentoPorHora()} conFrecuente onClose={otraVez} onAgregado={onClose} />;
   }
 
   return (
-    <Modal title="Código de barras" onClose={onClose} footer={producto && fase === 'producto' ? (
-      <button className="btn primary big block" disabled={ocupado} onClick={registrar}>
-        {ocupado ? <><Spinner /> Guardando…</> : <>Registrar · <span className="num">{fmt(calc?.kcal ?? 0)} kcal</span></>}
-      </button>
-    ) : null}>
-      <div className="stack">
+    <Modal title="Código de barras" onClose={onClose}>
+      <div className="stack codigo">
         {fase === 'camara' && (
           <>
             {!camaraError ? (
-              <div className="scanner">
+              <div className="escaner">
                 <video ref={videoRef} muted playsInline />
-                <div className="scanner-frame" aria-hidden="true" />
-                <p className="scanner-hint">Apunte al código de barras del envase</p>
+                <span className="barrido" aria-hidden="true" />
+                <p>Apunte al código del envase</p>
               </div>
             ) : (
               <div className="alert warn">{camaraError}</div>
             )}
             <ErrorBox>{error}</ErrorBox>
-            <button className="btn block" onClick={() => fotoRef.current?.click()}>
+            <span className="lbl">O escriba los números</span>
+            <form className="row" onSubmit={(e) => { e.preventDefault(); if (codigo.length >= 6) consultar(codigo); }}>
+              <label className="buscador grow">
+                <Icon name="codigo" size={20} />
+                <input inputMode="numeric" placeholder="7802900…" value={codigo} autoComplete="off" aria-label="Números del código de barras"
+                  onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))} />
+              </label>
+              <button className="btn primary" disabled={codigo.length < 6}>Buscar</button>
+            </form>
+            <button className="btn ghost block" onClick={() => fotoRef.current?.click()}>
               <Icon name="galeria" /> Leer el código desde una foto
             </button>
             <input ref={fotoRef} type="file" accept="image/*" hidden onChange={leerFoto} />
-            <div className="row">
-              <input inputMode="numeric" placeholder="O escriba el código (ej: 7801234567890)" value={codigoManual}
-                onChange={(e) => setCodigoManual(e.target.value.replace(/\D/g, ''))} aria-label="Código de barras" />
-              <button className="btn primary" disabled={codigoManual.length < 6} onClick={() => consultar(codigoManual)}>Buscar</button>
-            </div>
           </>
         )}
 
-        {fase === 'buscando' && (
-          <div className="empty"><Spinner />Buscando el producto…</div>
-        )}
+        {fase === 'buscando' && <div className="empty"><Spinner />Buscando el producto {codigo}…</div>}
 
         {fase === 'noEncontrado' && (
           <div className="stack">
             <div className="empty">
               <Icon name="buscar" size={40} stroke={1.6} />
-              {producto?.sinNutricion
-                ? <>Encontramos <b>{producto.nombre}</b>, pero no tiene información nutricional registrada.</>
-                : <>El código {producto?.codigo} no está en la base de productos.</>}
+              {noEncontrado?.nombre
+                ? <>Encontramos <b>{noEncontrado.nombre}</b>, pero no tiene información nutricional registrada.</>
+                : <>El código {noEncontrado?.codigo} no está en la base de productos.</>}
             </div>
-            <p className="muted" style={{ textAlign: 'center' }}>
-              Fotografíe la tabla nutricional del envase y la IA la leerá por usted.
-            </p>
-            <button className="btn primary big block" onClick={() => abrir('comida')}>
-              <Icon name="camara" /> Fotografiar la etiqueta
-            </button>
-            <button className="btn ghost block" onClick={() => { setProducto(null); setFase('camara'); }}>Escanear otro código</button>
+            <p className="muted" style={{ textAlign: 'center' }}>Fotografíe la tabla nutricional del envase y la IA la leerá por usted.</p>
+            <button className="btn primary big block" onClick={() => abrir('comida')}><Icon name="camara" /> Fotografiar la etiqueta</button>
+            <button className="btn ghost block" onClick={otraVez}>Escanear otro código</button>
           </div>
         )}
-
-        {fase === 'producto' && producto && (
-          <div className="stack">
-            <div className="row" style={{ alignItems: 'flex-start' }}>
-              {producto.imagen
-                ? <img className="thumb" src={producto.imagen} alt="" style={{ objectFit: 'contain', background: '#fff' }} />
-                : <div className="thumb" aria-hidden="true"><Icon name="paquete" /></div>}
-              <div className="grow">
-                <h3>{producto.nombre}</h3>
-                <small>{[producto.marca, producto.cantidadEnvase].filter(Boolean).join(', ')}</small>
-              </div>
-            </div>
-            <small className="muted num">
-              Por 100 g/ml: {fmt(producto.por100.kcal)} kcal, {fmt(producto.por100.proteina, 1)} g de proteína,
-              {' '}{fmt(producto.por100.carbohidratos, 1)} g de carbohidratos y {fmt(producto.por100.grasas, 1)} g de grasas.
-            </small>
-
-            <label className="field">
-              ¿Cuánto consumió? (g o ml)
-              <input inputMode="decimal" value={gramos} onChange={(e) => setGramos(e.target.value)} />
-            </label>
-            <div className="chips scroll">
-              {producto.porcionGramos && (
-                <button className="chip" onClick={() => setGramos(String(Math.round(producto.porcionGramos)))}>
-                  {producto.porcionTexto || `1 porción (${Math.round(producto.porcionGramos)} g)`}
-                </button>
-              )}
-              {[100, 200, 250].map((v) => (
-                <button key={v} className="chip" onClick={() => setGramos(String(v))}>{v} g/ml</button>
-              ))}
-            </div>
-
-            <div className="result-total">
-              <div className="kpi"><b className="num">{fmt(calc.kcal)}</b><span>kcal</span></div>
-              <div className="kpi"><b className="num" style={{ color: 'var(--ciruela)' }}>{fmt(calc.p)} g</b><span>Proteína</span></div>
-              <div className="kpi"><b className="num" style={{ color: 'var(--zapallo)' }}>{fmt(calc.c)} g</b><span>Carbos</span></div>
-              <div className="kpi"><b className="num" style={{ color: 'var(--aceite)' }}>{fmt(calc.gr)} g</b><span>Grasas</span></div>
-            </div>
-
-            <div className="chips scroll" role="radiogroup" aria-label="Tipo de comida">
-              {TIPOS_COMIDA.map((t) => (
-                <button key={t.id} role="radio" aria-checked={tipo === t.id} className={`chip${tipo === t.id ? ' on' : ''}`} onClick={() => setTipo(t.id)}>
-                  <Icon name={t.icono} size={20} />{t.label}
-                </button>
-              ))}
-            </div>
-            <label className="check">
-              <input type="checkbox" checked={guardarFav} onChange={(e) => setGuardarFav(e.target.checked)} />
-              <span>Guardar como comida frecuente</span>
-            </label>
-            <ErrorBox>{error}</ErrorBox>
-            <button className="btn ghost block" onClick={() => { setProducto(null); setFase('camara'); }}>Escanear otro producto</button>
-            <small className="muted" style={{ textAlign: 'center' }}>Datos de Open Food Facts, base abierta mantenida por voluntarios. Verifique con la etiqueta si algo no calza.</small>
-          </div>
-        )}
+        <small className="muted" style={{ textAlign: 'center' }}>Datos de Open Food Facts, base abierta mantenida por voluntarios. Revise la etiqueta si algo no calza.</small>
       </div>
     </Modal>
   );

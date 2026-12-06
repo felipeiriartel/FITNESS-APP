@@ -209,7 +209,7 @@ const plural = (nom) => nom.split(' ').map((w, i) => (i ? w : /ón$/.test(w) ? `
 const mitad = (c) => (c % 1 === 0.5 ? (c === 0.5 ? '½' : `${Math.floor(c)}½`) : fmt(c));
 
 /** Cantidad de un alimento: medidas caseras (unidad, taza, cucharada…) o gramos. */
-export function Porcion({ alimento: a, fecha, tipo: tipoInicial, onClose }) {
+export function Porcion({ alimento: a, fecha, tipo: tipoInicial, onClose, onAgregado, conFrecuente = false }) {
   const { userId, reload } = useData();
   const toast = useToast();
   const medidas = useMemo(() => [...a.medidas, [a.u, 1]], [a]);
@@ -218,6 +218,7 @@ export function Porcion({ alimento: a, fecha, tipo: tipoInicial, onClose }) {
   const [tipo, setTipo] = useState(tipoInicial);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState(null);
+  const [guardarFav, setGuardarFav] = useState(false);
   const [nom, gr] = medidas[mi];
   const esBase = nom === a.u;
   const paso = esBase ? 10 : 0.5;
@@ -244,6 +245,12 @@ export function Porcion({ alimento: a, fecha, tipo: tipoInicial, onClose }) {
       source: 'manual',
     };
     const { data, error: e } = await supabase.from('meals').insert(fila).select('id').single();
+    if (!e && guardarFav) {
+      await supabase.from('favorite_meals').insert({
+        user_id: userId, name: `${fila.description}, ${textoCant}`, meal_type: tipo, kcal: fila.kcal,
+        protein_g: fila.protein_g, carbs_g: fila.carbs_g, fat_g: fila.fat_g, items: fila.items,
+      });
+    }
     setOcupado(false);
     if (e) return setError(e.message);
     toast(`${a.nombre} en ${labelDe(tipo).toLowerCase()}: ${fmt(kcal)} kcal`, 'ok', async () => {
@@ -251,7 +258,7 @@ export function Porcion({ alimento: a, fecha, tipo: tipoInicial, onClose }) {
       reload();
     });
     reload();
-    onClose();
+    (onAgregado ?? onClose)();
   }
 
   return (
@@ -261,6 +268,7 @@ export function Porcion({ alimento: a, fecha, tipo: tipoInicial, onClose }) {
       </button>
     }>
       <div className="stack porcion">
+        {a.imagen && <img className="por-img" src={a.imagen} alt="" />}
         <p className="por-fuente">{a.marca ? `${a.marca} · ` : ''}{a.fuente} · {fmt(a.kcal)} kcal por 100 {a.u}</p>
         <span className="lbl">Medida</span>
         <div className="chips">
@@ -284,6 +292,12 @@ export function Porcion({ alimento: a, fecha, tipo: tipoInicial, onClose }) {
             <button key={t.id} className={`chip${tipo === t.id ? ' on' : ''}`} aria-pressed={tipo === t.id} onClick={() => setTipo(t.id)}>{t.label}</button>
           ))}
         </div>
+        {conFrecuente && (
+          <label className="check">
+            <input type="checkbox" checked={guardarFav} onChange={(e) => setGuardarFav(e.target.checked)} />
+            <span>Guardar como comida frecuente</span>
+          </label>
+        )}
         <ErrorBox>{error}</ErrorBox>
       </div>
     </Modal>
