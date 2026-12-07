@@ -93,7 +93,7 @@ export function Analizando({ conFoto }) {
 
 /**
  * Registro de una comida, como en el rediseño:
- * foto → cámara con círculo guía → «Analizando el plato» → hoja de resultado.
+ * foto → cámara con círculo guía → escribir detalles (opcional) → «Calcular» → «Analizando el plato» → hoja de resultado.
  * texto → «¿Qué comió?» → «Calculando» → hoja de resultado.
  * editar → hoja corta (momento y porción) con opción de ajustar ingredientes.
  * inicial → hoja de resultado con los valores precargados (código de barras, sugerencia, compartida).
@@ -146,7 +146,8 @@ export default function MealForm({ fecha, onClose, modo = 'foto', inicial: inici
       const f = await comprimirImagen(file);
       setFoto(f);
       setConFoto(true);
-      analizar({ fotoUsar: f });
+      // Primero a la pantalla de escribir; se calcula recién al tocar «Calcular».
+      setVista('captura');
     } catch (err) {
       setError(err.message);
       setVista('captura');
@@ -360,7 +361,7 @@ export default function MealForm({ fecha, onClose, modo = 'foto', inicial: inici
       <>
         <CameraCapture
           onClose={() => (foto || resultado ? setVista(resultado ? 'resultado' : 'captura') : onClose(false))}
-          onCapture={(f) => { setFoto(f); setConFoto(true); setError(null); analizar({ fotoUsar: f }); }}
+          onCapture={(f) => { setFoto(f); setConFoto(true); setError(null); setVista('captura'); }}
           onGaleria={usarArchivo}
           onFallback={() => {
             setCamaraNativa(true);
@@ -431,7 +432,7 @@ export default function MealForm({ fecha, onClose, modo = 'foto', inicial: inici
   if (vista === 'captura') {
     const pie = (
       <button className="btn primary big block" disabled={ocupado} onClick={() => analizar({})}>
-        {conFoto ? 'Analizar' : 'Calcular'}
+        Calcular
       </button>
     );
     return (
